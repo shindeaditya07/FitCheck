@@ -1,78 +1,79 @@
-# FitCheck: Plan for Mrunmayee (frontend, UX, content and datasets)
+# FitCheck: Plan for Mrunmayee (backend, rules, AI/ML, infrastructure)
 
-**Version:** 1.0 (2026-12-08)
-**Status:** Proposal, written without knowing Mrunmayee's skills. The assumption and an alternative split are in `split-overview.md`; tell Aditya early if parts of this don't fit.
+**Version:** 1.1 (2026-12-08)
+**Status:** Proposal. Aditya decided she takes backend and AI/ML. Her exact experience is unknown; tell Aditya early if parts don't fit (`split-overview.md` section 6).
 **Companion:** `plan-aditya.md`. Branch and deliverable IDs come from `build-plan.md` and `branching-and-environments.md`.
 
-**You own:** `apps/web/` (except generated `src/api/`), `scripts/copy_check.py`, and the authored datasets under `evals/datasets/`. You review all of Aditya's PRs as the consumer of his API.
+**You own:** `services/`, Alembic, `docker-compose.yml`, `Makefile`, CI workflows, deploy, `rules_table.yaml` edits, prompts, `evals/runner.py`. Aditya owns decisions and approves rule thresholds. You review all of his PRs as the API owner.
 
-**Start by reading, in this order:** `AGENTS.md`, `docs/claude-project-context.md` (the six principles), `docs/spec.md` sections 7, 9, 10, 14 and 18, `docs/data-contract.md`, `docs/reference-closets.md`. Then your branch in `branching-and-environments.md`.
+**Read first, in order:** `AGENTS.md`, `docs/claude-project-context.md` (the six principles), `docs/spec.md` (sections 4, 8 to 13, 16, 17, 19), `docs/data-contract.md`, `docs/integration-contracts.md`, `docs/reference-closets.md`, then your branch in `branching-and-environments.md`.
 
 ---
 
 ## Step 0: Gate 0
 
-Join the decision session on Phase 1 blockers. Your input matters most on OQ-19 (what the 10 s target measures), OQ-26 (the four time windows) and OQ-04 to 06 (item form fields and the one-piece slot). Wait for the OpenAPI v0 from Aditya before building screens; you can do the first two items below without it.
+Attend the decision session on the Phase 1 blockers (`split-overview.md` section 8). Then write and merge the **OpenAPI v0**: every endpoint in `spec.md` section 14, models from `data-contract.md`, at least one example per response. Aditya reviews it as the consumer. Also create `develop`, enable branch protection (one approval, CI green, no force-push) and add `CODEOWNERS`. Agree with Aditya who holds the Render and storage accounts (OQ-02, C10).
 
 ## Phase 1
 
 | Order | Branch | Deliverables | Reviewer | Validation |
 |---|---|---|---|---|
-| 1 | `feature/p1-web-foundation` | 1.1 web half: Vite + React + TypeScript strict, ESLint, Prettier, Vitest with axe-core at 375 px, TanStack Query, `src/copy/`, `src/api/` wiring for `openapi-typescript`, mock handlers (MSW) from the OpenAPI examples, Dockerfile for `web` | Aditya | `npm test && npm run build && make lint` |
-| 2 | `feature/p1-rules-cases` | `scripts/copy_check.py` with the word list from AGENTS.md and its tests (`make copy-check`); `evals/datasets/rules_cases.jsonl` with 150+ cases including every threshold edge, in the format of `reference-closets.md` section 3.1 | Aditya (reads every ELIG rule against your cases) | `make copy-check`; Aditya runs the engine against the cases |
-| 3 | `feature/p1-closet-today-ui` | 1.7 screens: Today (occasion, window, top 3 outfits, templated reasons, "why not" drawer, "I'm wearing this"), Closet list, ItemNew with `ItemForm` (all fields, edit, delete, one-piece handling), city search in Setup. Components: `OutfitCard`, `ExplainDrawer`, `ItemForm`. Built on mocks until `-api` merges | Aditya | `npm test`, `make check-types`, 375 px walkthrough |
-| 4 | `feature/p1-login-ui` | Login page, CSRF header handling in the API client, session-expired flow | Aditya | `npm test` |
-| gate | 1.9 | Write the 30-item test protocol: how to log time per item, where people stop, what to ask afterwards. Observe the test with Aditya | | |
+| 1 | `feature/p1-foundation` | 1.1 backend half (uv, compose, `.env.example`, pre-commit, `.gitattributes`, Makefile), 1.2 Pydantic models, `.brd_lock`, `check_brd_sha.py`, `check_req_ids.py`, `req` marker, 1.3 Alembic `0001_initial` | Aditya | `make lint && make test && make brd-check && make copy-check` |
+| 2 | `feature/p1-weather-rules` (part 1) | 1.4 geocoding, `load-cities`, nearest city, forecast client, cache, `last_success` fallback, recorded fixtures per weather scenario | Aditya | `make test` (including the network-blocked test) |
+| 3 | `feature/p1-weather-rules` (part 2) | 1.5 rules table and engine against Aditya's `rules_cases.jsonl` (H1), then 1.6 composition and pre-score | Aditya | `make test && make eval-smoke`, 100% rules cases |
+| 4 | `feature/p1-closet-today-api` | Items CRUD, `POST /recommendations`, `/explain`, `/worn`, `/forecast`, `/profile`, `/locations/*`; regenerate and commit OpenAPI types | Aditya | `make test && make check-types` |
+| 5 | `feature/p1-auth-deploy` | 1.8 DR-01 auth, CSRF, rate limit, `/healthz`, `/readyz`, Render and managed PostgreSQL, `staging.yml`, `release.yml`; tag `v0.1.0` | Aditya | `make test`; staging synthetic check green |
+| gate | 1.9 | Support the 30-item test on production (Aditya runs it); fix what blocks logging | | 30 items in two weeks |
 
 Notes:
-- **`rules_cases.jsonl` is on the critical path** (H1). Write it in tranches by rule (ELIG-01 to 03 first) so Aditya can start the engine. Write from `spec.md` section 9, not from his code; the point is an independent reading. If a rule is ambiguous, add a row to `open-questions.md` instead of guessing.
-- Keep all strings in `src/copy/`. No gendered words, no wearer-based labels (NFR-06). One-piece garments are a first-class option in the item form, not an edge case.
-- Never hand-write API types. If a type is wrong or missing, raise a `contract` PR with Aditya.
-- Use only the reference closets and fixtures; never real user photos or data in the repo.
-- Every state needs designing: loading, forecast `last_success` banner with timestamp, "weather unavailable", empty outfit list with the reasons shown (NFR-04, NFR-05).
+- Steps 1 and 2 run while Aditya writes `rules_cases.jsonl` and the web scaffold. Do not finalise the engine before OQ-07 is decided; start with the YAML loader and the ELIG-01 to 03 tranche once his cases land.
+- Every `-api` PR regenerates `apps/web/src/api/` so `make check-types` passes. That is the only change you make under `apps/web/`.
+- Fixtures come from `reference-closets.md`. Never real user data (NFR-01).
+- Privacy from day one: no coordinates stored or logged, no personal content in logs, keys server-side only.
 
 ## Phase 2
 
 | Order | Branch | Deliverables | Reviewer |
 |---|---|---|---|
-| 5 | `feature/p2-comfort-feedback-ui` | 2.1 Setup flow (three questions), 2.3 `FeedbackPrompt` on next open (`too_cold`/`just_right`/`too_warm`, `liked`/`disliked`) and the Feedback page | Aditya |
-| 6 | `feature/p2-style-seed` | 2.2 the style seed: 40 flat-lay garment cards (no people), attribute-tagged, balanced across all subcategories, selection of 5 to 10. Pending OQ-09 on sourcing | Aditya |
-| 7 | `feature/p2-style-metrics-ui` | 2.5 Metrics page: items, just-right rate with interval, liked rate, weekly streak, offset history | Aditya |
+| 6 | `feature/p2-comfort-feedback-api` | 2.1 offset formula and history, 2.3 feedback endpoint and updates (offset ±0.5, style weights ±0.1), 2.6 retention sweep | Aditya |
+| 7 | `feature/p2-style-metrics-api` | Style-profile initial weights from the seed, 2.4 style term in pre-score, 2.5 metrics API with Wilson interval, admin aggregate endpoint (DR-10) | Aditya |
+| tag | `v0.2.0` | `develop` to `main` after both Phase 2 pairs are integrated | |
 
-The seed gallery metadata must pass `make copy-check`. Check the balance table before opening the PR: every subcategory in `data-contract.md` represented.
+Prerequisite: Phase 1 tagged, 30-item gate passed; OQ-10, 11, 14, 18 decided before 2.1 and 2.3.
 
-## Phase 3
+## Phase 3 (the AI/ML track)
+
+Entry gate: OQ-01 and OQ-02 answered; OQ-12 decides the provider.
 
 | Order | Branch | Deliverables | Reviewer |
 |---|---|---|---|
-| 8 | `feature/p3-ranking-corpus` | `bad_rankings.jsonl` (40+) and `good_rankings.jsonl` (20+) covering R1 to R7, one failure mode per bad case, written before Aditya writes the prompt (H5) | Aditya |
-| 9 | `feature/p3-photos-ui` | 3.5 `ItemPhoto` page and `TagConfirm`: upload, draft with suggestions, per-field confirm or correct, no save without every field handled. Camera and HEIC handling on a real phone. Half of the photo labelling for `make eval-tags` (`reference-closets.md` section 3.4; Aditya does the other half, each checks 10%) | Aditya |
-| 10 | `feature/p3-gaps-hardening-ui` | 3.6 Gaps page (grouped, templated reasons). 3.7 injection fixtures: item named with instructions; T-shirt photo printed with instructions. README sections for running the app and eval results | Aditya |
+| 8 | `feature/p3-ranking` | 3.1 `ModelClient`, `FakeModelClient`, budget, circuit breaker, ADR 0002; 3.2 validators R1 to R7 and fallback against Aditya's corpus (H5), 95% branch coverage on `ranking/`; 3.3 prompt `0.1.0.md`, `make eval`, scoring | Aditya |
+| 9 | `feature/p3-photos-api` | 3.4 private storage, EXIF strip, ownership-checked streaming; 3.5 upload, draft, confirm endpoints with `field_sources`; `make eval-tags` | Aditya |
+| 10 | `feature/p3-gaps-hardening-api` | 3.6 gap analysis, 3.7 injection fixtures wired into tests (Aditya authors), 3.8 runbook | Aditya |
+| tag | `v0.3.0` | After the integration walkthrough | |
 
-Wait for OQ-01 and OQ-02 before building photo screens that show real photos.
+Write validators and the prompt only after the bad and good rankings are merged. Accepting one seeded bad ranking, or rejecting a good one, fails CI. Reason-faithfulness labelling stays with Aditya.
 
 ## Your handoffs
 
 | Handoff | You give | You get |
 |---|---|---|
-| H0 | Input on UX-affecting decisions | OpenAPI v0, example responses |
-| H1 | `rules_cases.jsonl` | Questions on ambiguous rules |
-| H2 | | Real endpoints to replace mocks |
-| H3 | Screens ready for deploy | Bug reports |
-| H4 | 30-item test protocol | URL and login |
-| H5 | Bad and good rankings | Questions about failure modes |
-| H6 | `TagConfirm` and photo screens | Draft and confirm endpoints |
+| H0 | OpenAPI v0, models | Decisions on the OQ list |
+| H1 | Questions on ambiguous rules | `rules_cases.jsonl` |
+| H2 | Real endpoints replace mocks | Bug reports from the walkthrough |
+| H4 | Deployed `v0.1.0` | 30-item test results |
+| H5 | Questions about failure modes | Bad and good rankings corpus |
+| H6 | Draft and confirm endpoints | `TagConfirm` and `ItemPhoto` screens |
 
 ## What to check when you review Aditya's PRs
 
-- Is the API usable from the UI: response shapes, error types (`ProviderUnavailable`, `OverBudget` and so on) mapped to states a screen can show, example responses present.
-- No gendered wording in any string, enum label or prompt text.
-- Explanations are understandable to a non-technical person (NFR-05).
-- Any new field has an obvious place in the UI, or a reason it has none.
-- Types regenerated: `make check-types` green.
+- The UI uses only generated API types and handles every typed error (`ProviderUnavailable`, `OverBudget`, forecast `last_success`).
+- No secret, personal content or coordinates in the bundle or console.
+- Every field the API requires is collected; no field is invented client-side.
+- Datasets match `reference-closets.md` section 3 formats and cite rule IDs.
 
 ## Risks on your side
 
-- Writing 150+ rules cases is slow. If it is eating the weekend, ship ELIG-01 to 03 first and agree with Aditya which tranche blocks which engine step.
-- A mock that drifts from the real API. Derive handlers from the OpenAPI examples, not from guesses, and walk the real stack once per `-api`/`-ui` pair.
-- If this plan doesn't match your skills, say so now: Aditya has an alternative split in `split-overview.md`.
+- You hold the critical path for Gate 0, the engine and deploy. Say early which OQs are still open and which defaults are safe.
+- Keep PRs small enough to review; a 2,000-line backend PR gets a rubber stamp.
+- Thresholds in `rules_table.yaml` are guesses until feedback exists; change them only in their own branch with Aditya's approval.
