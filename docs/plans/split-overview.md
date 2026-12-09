@@ -2,7 +2,7 @@
 
 **Version:** 2.1 (2026-12-09)
 **Status:** Proposal. Nothing here changes `build-plan.md` or `branching-and-environments.md` until Aditya accepts it; section 5 lists the amendments.
-**Companion docs:** `plan-aditya.md`, `plan-mrunmayee.md`
+**Companion docs:** `plan-aditya.md`, `plan-mrunmayee.md`, `branching-and-build-sequence.md` (shared-file rules, branch rules and the stage-by-stage build order)
 
 **Change in 2.1:** Aditya set up the account rule: Mrunmayee's Render account and model API keys are used, and Aditya does the rest of the setup (repo, tooling, Docker, CI). Section 3 and the lanes in sections 1 and 2 reflect it.
 
