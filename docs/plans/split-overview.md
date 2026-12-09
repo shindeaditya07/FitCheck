@@ -1,8 +1,10 @@
 # FitCheck: Work Split Overview (Aditya and Mrunmayee)
 
-**Version:** 2.0 (2026-12-09)
+**Version:** 2.1 (2026-12-09)
 **Status:** Proposal. Nothing here changes `build-plan.md` or `branching-and-environments.md` until Aditya accepts it; section 5 lists the amendments.
 **Companion docs:** `plan-aditya.md`, `plan-mrunmayee.md`
+
+**Change in 2.1:** Aditya set up the account rule: Mrunmayee's Render account and model API keys are used, and Aditya does the rest of the setup (repo, tooling, Docker, CI). Section 3 and the lanes in sections 1 and 2 reflect it.
 
 **Change from 1.x:** a plain frontend/backend split would leave Mrunmayee with only a slice of the work and no reason to touch deployment, security or LLM engineering. Aditya asked for a split she can learn from. This version splits by **feature slice** (each person builds their features end to end) plus a **platform and AI lane** that Mrunmayee owns because it is where the most transferable learning is.
 
@@ -11,7 +13,7 @@
 ## 1. The split in one paragraph
 
 - **Aditya: product slice.** Everything the user touches and tunes: the whole frontend, plus the backend modules for the closet, comfort offset and feedback, style seed and profile, gaps and user metrics. These are CRUD, arithmetic and rule-based logic, so he can build each feature end to end. He is also BRD owner: decisions, the independently authored test data, and the 30-item test.
-- **Mrunmayee: engine, platform and AI lane.** Weather and forecast integration, the rules engine, composition, model ranking and validators, vision tagging, private photo storage, auth and security, CI/CD, deployment, observability, the eval harness and the runbook.
+- **Mrunmayee: engine, platform and AI lane.** Weather and forecast integration, the rules engine, composition, model ranking and validators, vision tagging, private photo storage, auth and security, deployment on her Render account (including secrets and releases), observability, the eval harness and the runbook. Aditya sets up the repository, tooling, Docker and CI around her.
 
 Why this seam: it follows the module directories already in `build-plan.md` (`closet/`, `comfort/`, `gaps/` against `rules/`, `compose/`, `ranking/`, `integrations/`, `storage/`, `auth/`), so ownership is per directory with few shared files. Aditya's slice is the part where his frontend strength carries the feature; hers is the part that teaches the most.
 
@@ -19,8 +21,9 @@ Why this seam: it follows the module directories already in `build-plan.md` (`cl
 
 | Skill | Where it happens |
 |---|---|
-| Docker multi-stage builds, compose, Render deploy, secrets handling | 1.1, 1.8 |
-| GitHub Actions CI/CD: `ci.yml`, `staging.yml`, `release.yml`, tags, approvals | 1.1, 1.8 |
+| Render deploy on her own account: services, managed PostgreSQL, environment variables, secrets handling | 1.8 |
+| Releases: tags, the `release.yml` approval step, production smoke check, rollback to the previous tag | 1.8, every phase tag |
+| Reading and reviewing Docker and GitHub Actions setup Aditya writes (she approves each PR and writes the learning note) | 1.1, 1.8 |
 | Database migrations, backward-compatible releases, rollback | 1.3, every phase |
 | Auth: Argon2id, cookie sessions, CSRF, rate limiting | 1.8 |
 | Resilience: caching, fallback to last-success, retries, circuit breaker | 1.4, 3.1 |
@@ -31,13 +34,15 @@ Why this seam: it follows the module directories already in `build-plan.md` (`cl
 | Observability and operations: health checks, logs without personal content, runbook | 1.8, 3.8 |
 | Scheduled jobs | 2.6 |
 
-To make deployment learnable and not just assigned, **the first deploy (1.8) is a pairing session**: Aditya drives the frontend half and watches the platform half so both can operate it.
+To make deployment learnable and not just assigned, **the first deploy (1.8) is a pairing session**: she drives Render and the secrets, Aditya shares the Dockerfiles and workflow files he wrote, so both can operate it.
 
 ## 3. Ownership map (by directory)
 
 | Area | Owner | Notes |
 |---|---|---|
-| `services/api/{rules,compose,ranking,integrations,storage,auth}/`, `main.py`, `settings.py`, `prompts/`, `alembic/`, `docker-compose.yml`, `Makefile`, `.github/workflows/`, `.env.example`, `docs/adr/`, `docs/runbook.md` | Mrunmayee | Platform and engine |
+| `services/api/{rules,compose,ranking,integrations,storage,auth}/`, `main.py`, `settings.py`, `prompts/`, `alembic/`, `docs/adr/`, `docs/runbook.md` | Mrunmayee | Engine and platform code |
+| `docker-compose.yml`, Dockerfiles, `Makefile`, pre-commit config, `.github/workflows/`, `.env.example` (variable names), repo settings (`develop`, branch protection, `CODEOWNERS`) | Aditya | Setup. Mrunmayee reviews every PR here |
+| Render account and services, production and staging secrets, GitHub Actions secrets, the model API key and its daily budget (`LLM_DAILY_BUDGET_INR`) | Mrunmayee | She holds the accounts and keys. Keys never go in the repo, chat or an image; Aditya never needs them in plain text |
 | `services/api/rules/rules_table.yaml` | Mrunmayee edits, **Aditya approves** | Thresholds are BRD-owner decisions; own branch per `branching-and-environments.md` section 1 |
 | `services/api/{closet,comfort,gaps}/` (and their routers) | Aditya | Product logic |
 | `apps/web/**` (except generated `src/api/`) | Aditya | |
@@ -76,7 +81,7 @@ Merge target is `develop`. Where one deliverable had both halves, the branch now
 
 ## 6. If it is too lopsided
 
-Her lane is heavier on unfamiliar technology, so slips are likely on 1.8 and 3.x. Pressure valves, in order: (1) Aditya pairs on 1.8; (2) he takes the forecast client (1.4) and `load-cities`; (3) he takes CI workflow files while she keeps deploy and storage. If instead she wants more application logic, move `gaps/` (3.6) and `comfort/` (2.1, 2.3) to her. Either way the ownership-by-directory rule and cross-review stay.
+Her lane is heavier on unfamiliar technology, so slips are likely on 1.8 and 3.x. Pressure valves, in order: (1) Aditya pairs on 1.8; (2) he takes the forecast client (1.4) and `load-cities`. CI and Docker are already his. If instead she wants more application logic, move `gaps/` (3.6) and `comfort/` (2.1, 2.3) to her. Either way the ownership-by-directory rule and cross-review stay.
 
 ## 7. Questions that would change this split
 
@@ -84,7 +89,7 @@ Her lane is heavier on unfamiliar technology, so slips are likely on 1.8 and 3.x
 2. Hours per week and start date. The Phase 1 weekend plan assumes both are free.
 3. Will she run Claude Code herself?
 4. Is she the intended user for the 30-item test (BRD risk 1)? If yes, she should not also review its UX, and photo consent (OQ-01) is hers to give.
-5. Who operates production? Whoever holds the database and bucket can technically see the user's data (C10, OQ-02). Decide the account owner for Render and storage before 1.8.
+5. **Decided:** production runs on Mrunmayee's Render account and model API keys. Consequence for OQ-02 and C10: she, not Aditya, is the person who can technically read the database and photo bucket, and her key is billed for model calls. Aditya should record this in OQ-02, and the user must be told plainly who operates the storage. Also agree who pays for model usage and where the INR budget is set.
 6. Does she have a phone for 375 px and HEIC testing? (Aditya covers this if not.)
 
 ## 8. Phase 1 decisions needed before either person starts
@@ -119,6 +124,8 @@ Until OQ-07 is decided, neither the engine nor the rules cases should be finalis
 | # | Handoff | From | To | What |
 |---|---|---|---|---|
 | H0 | Gate 0 | Both | Both | Decisions; OpenAPI v0 and models |
+| H0b | Setup | Aditya | Mrunmayee | Working repo: compose, Dockerfiles, Makefile, pre-commit, `ci.yml`, `develop`, branch protection |
+| H0c | Accounts | Mrunmayee | Aditya | Render services and staging URL, GitHub Actions secrets set (values stay with her) |
 | H1 | Rules cases | Aditya | Mrunmayee | `rules_cases.jsonl`, before the engine |
 | H2 | Closet and item model | Aditya (API and form) | Mrunmayee | Items she needs to compose outfits; agreed via the data contract |
 | H3 | `p1-today-api` | Mrunmayee | Aditya | Recommendation, explain and worn endpoints replace mocks |
