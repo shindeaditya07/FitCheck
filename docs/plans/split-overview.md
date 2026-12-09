@@ -1,111 +1,128 @@
 # FitCheck: Work Split Overview (Aditya and Mrunmayee)
 
-**Version:** 1.1 (2026-12-08)
-**Status:** Proposal. Nothing here changes `build-plan.md` or `branching-and-environments.md` until Aditya accepts it; section 5 lists the amendments acceptance implies.
+**Version:** 2.0 (2026-12-09)
+**Status:** Proposal. Nothing here changes `build-plan.md` or `branching-and-environments.md` until Aditya accepts it; section 5 lists the amendments.
 **Companion docs:** `plan-aditya.md`, `plan-mrunmayee.md`
 
-**Change from 1.0:** Aditya decided that Mrunmayee takes the backend and AI/ML and Aditya takes the frontend. The ownership map, branches, handoffs and plans are flipped accordingly.
+**Change from 1.x:** a plain frontend/backend split would leave Mrunmayee with only a slice of the work and no reason to touch deployment, security or LLM engineering. Aditya asked for a split she can learn from. This version splits by **feature slice** (each person builds their features end to end) plus a **platform and AI lane** that Mrunmayee owns because it is where the most transferable learning is.
 
 ---
 
-## 1. Split
+## 1. The split in one paragraph
 
-- **Mrunmayee:** backend, data, rules engine, composition, ranking and validators, model client, vision tagging, evals runner, CI, deploy.
-- **Aditya:** the React + TypeScript app, UX and accessibility, UI copy, the copy check, and, as BRD owner, every decision in `open-questions.md` plus the independently authored test data (rules cases, bad and good rankings, photo labels, style-seed gallery).
+- **Aditya: product slice.** Everything the user touches and tunes: the whole frontend, plus the backend modules for the closet, comfort offset and feedback, style seed and profile, gaps and user metrics. These are CRUD, arithmetic and rule-based logic, so he can build each feature end to end. He is also BRD owner: decisions, the independently authored test data, and the 30-item test.
+- **Mrunmayee: engine, platform and AI lane.** Weather and forecast integration, the rules engine, composition, model ranking and validators, vision tagging, private photo storage, auth and security, CI/CD, deployment, observability, the eval harness and the runbook.
 
-Assumption still open: we do not know Mrunmayee's exact backend, ML or infra experience (section 7).
+Why this seam: it follows the module directories already in `build-plan.md` (`closet/`, `comfort/`, `gaps/` against `rules/`, `compose/`, `ranking/`, `integrations/`, `storage/`, `auth/`), so ownership is per directory with few shared files. Aditya's slice is the part where his frontend strength carries the feature; hers is the part that teaches the most.
 
-## 2. Recommendation in one paragraph
+## 2. What Mrunmayee learns (the point of this split)
 
-Split by **directory ownership**, not by phase. Mrunmayee owns `services/`, `evals/runner.py`, CI, deploy and the rules and ranking logic. Aditya owns `apps/web/`, `scripts/copy_check.py` and authors the evaluation datasets. Every deliverable with a server half and a screen half (1.7, 2.1, 2.3, 2.5, 3.5, 3.6) is cut into an `-api` branch (Mrunmayee) and a `-ui` branch (Aditya) that meet at the OpenAPI contract. The frontend runs against a mock server derived from that contract, so neither waits on the other. Each reviews the other's PRs.
+| Skill | Where it happens |
+|---|---|
+| Docker multi-stage builds, compose, Render deploy, secrets handling | 1.1, 1.8 |
+| GitHub Actions CI/CD: `ci.yml`, `staging.yml`, `release.yml`, tags, approvals | 1.1, 1.8 |
+| Database migrations, backward-compatible releases, rollback | 1.3, every phase |
+| Auth: Argon2id, cookie sessions, CSRF, rate limiting | 1.8 |
+| Resilience: caching, fallback to last-success, retries, circuit breaker | 1.4, 3.1 |
+| Rules engines and property-style testing | 1.5 |
+| LLM engineering: prompts, structured output, output validators, injection tests, cost budgets, latency | 3.1 to 3.3, 3.7 |
+| Vision tagging with human-in-the-loop confirmation and evals | 3.5 |
+| Private object storage, EXIF stripping, ownership checks | 3.4 |
+| Observability and operations: health checks, logs without personal content, runbook | 1.8, 3.8 |
+| Scheduled jobs | 2.6 |
 
-Why this seam: `build-plan.md` already puts UI in `apps/web/` and logic in `services/api/`, API types are generated from OpenAPI (`make check-types`), and the two trees share no source files.
+To make deployment learnable and not just assigned, **the first deploy (1.8) is a pairing session**: Aditya drives the frontend half and watches the platform half so both can operate it.
 
-## 3. Ownership map
+## 3. Ownership map (by directory)
 
 | Area | Owner | Notes |
 |---|---|---|
-| `services/api/**`, `alembic/`, `docker-compose.yml`, `Makefile`, `.github/workflows/`, `.env.example`, `docs/adr/` | Mrunmayee | Backend, infra, CI |
-| `services/api/rules/rules_table.yaml` | Mrunmayee edits, **Aditya approves** | Thresholds are a BRD-owner decision; own branch per `branching-and-environments.md` section 1 |
-| `apps/web/**` (except `src/api/` generated types) | Aditya | Pages, components, hooks, `copy/` |
-| `apps/web/src/api/` generated types | Mrunmayee's `-api` PRs regenerate and commit | Nobody hand-edits (AGENTS.md) |
-| `scripts/copy_check.py` | Aditya | Word list from AGENTS.md |
+| `services/api/{rules,compose,ranking,integrations,storage,auth}/`, `main.py`, `settings.py`, `prompts/`, `alembic/`, `docker-compose.yml`, `Makefile`, `.github/workflows/`, `.env.example`, `docs/adr/`, `docs/runbook.md` | Mrunmayee | Platform and engine |
+| `services/api/rules/rules_table.yaml` | Mrunmayee edits, **Aditya approves** | Thresholds are BRD-owner decisions; own branch per `branching-and-environments.md` section 1 |
+| `services/api/{closet,comfort,gaps}/` (and their routers) | Aditya | Product logic |
+| `apps/web/**` (except generated `src/api/`) | Aditya | |
+| `apps/web/src/api/` and the OpenAPI file | Generated | Run `make generate-types` after any API change; never hand-resolve a merge conflict in it, regenerate |
+| `scripts/copy_check.py` | Aditya | |
 | `scripts/check_brd_sha.py`, `check_req_ids.py`, `load_cities.py`, `user_hash.py` | Mrunmayee | |
 | `evals/datasets/**` (authored data) | Aditya authors; Mrunmayee reviews | Independent of the engine on purpose (section 4) |
 | `evals/runner.py`, `evals/results/` | Mrunmayee | |
-| `docs/open-questions.md`, `README.md` | Shared, append-only | Add rows or sections; never rewrite another person's text. Statuses are changed only by Aditya |
+| `docs/open-questions.md`, `README.md` | Shared, append-only | Add, never rewrite the other's text. Only Aditya changes statuses |
 | BRD PDF, `.brd_lock` | Locked | Own branch, Aditya only |
 
-Add a `CODEOWNERS` file with these paths so GitHub requests the right reviewer.
+**Alembic migrations:** there is one linear history, so two open migrations conflict. Rule: the owner of the module writes the migration in their own branch; whoever merges second rebases and renumbers before merging. Say in the PR when a migration is included.
 
-## 4. Why Aditya authors the test datasets
+Add a `CODEOWNERS` file with these paths.
 
-`build-plan.md` requires `rules_cases.jsonl` before the rules engine and `bad_rankings.jsonl` / `good_rankings.jsonl` before the ranking prompt. If the engine's author also writes its cases, the cases inherit their misreadings of `spec.md`. As BRD owner Aditya is the best reader of intent, and `reference-closets.md` already names him as labeller. He can start on day one with no code. It also balances load: Mrunmayee carries the heavy backend; Aditya's frontend plus datasets keeps both busy.
+## 4. Why Aditya authors the test data
+
+The author of the rules engine should not also write its test cases, or the cases copy their misreadings of `spec.md`. As BRD owner Aditya reads intent best, and `reference-closets.md` already names him as the labeller. It needs no code, so he can start on day one while she builds the platform.
 
 ## 5. Amendments to the branch plan if accepted
 
-Merge target is `develop` for all. Naming: `feature/p<phase>-<slug>-api` and `-ui`.
+Merge target is `develop`. Where one deliverable had both halves, the branch now belongs to whoever owns the slice.
 
 | Existing branch | Becomes | Owner |
 |---|---|---|
-| `feature/p1-foundation` | unchanged, plus sibling `feature/p1-web-foundation` for the web scaffold | Mrunmayee / Aditya |
+| `feature/p1-foundation` | unchanged; sibling `feature/p1-web-foundation` for the web scaffold | Mrunmayee / Aditya |
 | `feature/p1-weather-rules` | unchanged | Mrunmayee |
 | (new) `feature/p1-rules-cases` | `rules_cases.jsonl`, `copy_check.py` | Aditya |
-| `feature/p1-closet-today` | `-api` and `-ui` | Mrunmayee / Aditya |
+| `feature/p1-closet-today` | `feature/p1-closet` (closet API and screens), `feature/p1-today-api` (recommendation endpoints), `feature/p1-today-ui` | Aditya / Mrunmayee / Aditya |
 | `feature/p1-auth-deploy` | unchanged; Login page in `feature/p1-login-ui` | Mrunmayee / Aditya |
-| `feature/p2-comfort-feedback` | `-api` and `-ui` | Mrunmayee / Aditya |
-| `feature/p2-style-metrics` | `-api`, `-ui`, plus `feature/p2-style-seed` (content) | Mrunmayee / Aditya / Aditya |
+| `feature/p2-comfort-feedback` | unchanged for 2.1 and 2.3 (full stack); 2.6 moves to `feature/p2-retention` | Aditya / Mrunmayee |
+| `feature/p2-style-metrics` | 2.2, 2.5 user metrics in `feature/p2-style-metrics` (Aditya); 2.4 style term and DR-10 admin endpoint in `feature/p2-prescore-admin` (Mrunmayee) | Aditya / Mrunmayee |
 | `feature/p3-ranking` | unchanged; `feature/p3-ranking-corpus` for the datasets | Mrunmayee / Aditya |
-| `feature/p3-photos` | `-api` and `-ui` | Mrunmayee / Aditya |
-| `feature/p3-gaps-hardening` | `-api`, `-ui` | Mrunmayee / Aditya |
+| `feature/p3-photos` | `-api` (Mrunmayee) and `-ui` (Aditya) | |
+| `feature/p3-gaps-hardening` | 3.6 gaps full stack in `feature/p3-gaps` (Aditya); 3.7 to 3.8 in `feature/p3-hardening` (Mrunmayee, with Aditya's fixtures) | |
 
-## 6. Alternative: if her backend or ML experience is thinner than assumed
+## 6. If it is too lopsided
 
-Keep Aditya on the frontend and move the lighter, well-specified backend pieces to him: forecast client (1.4), `load-cities`, auth (1.8) and the retention sweep, while Mrunmayee keeps the rules engine, composition, model client, ranking validators and photo tagging. Alternatively, if she is stronger on ML than on infrastructure, Aditya (with Claude Code) takes CI, Render deploy and storage, and she keeps only `rules/`, `compose/`, `ranking/`, `comfort/`, `gaps/`, `integrations/model_client.py` and the eval runner.
+Her lane is heavier on unfamiliar technology, so slips are likely on 1.8 and 3.x. Pressure valves, in order: (1) Aditya pairs on 1.8; (2) he takes the forecast client (1.4) and `load-cities`; (3) he takes CI workflow files while she keeps deploy and storage. If instead she wants more application logic, move `gaps/` (3.6) and `comfort/` (2.1, 2.3) to her. Either way the ownership-by-directory rule and cross-review stay.
 
 ## 7. Questions that would change this split
 
-1. Her real backend experience: Python and FastAPI, SQL, Docker, deployment?
-2. Her ML experience: prompt design, structured outputs, evals, vision models?
-3. Hours per week and start date. The Phase 1 weekend plan assumes both are free.
-4. Will she run Claude Code herself?
-5. Is she the intended user for the 30-item test? If yes, she should not be the person who reviews its UX, and the photo consent (OQ-01) is hers to give.
-6. Who operates production? Whoever holds the database and bucket can technically see the user's data (C10, OQ-02), so decide the account owner for Render and the storage before Phase 1.8.
+1. Her experience with Python and FastAPI, SQL, Docker, and any deployment or prompt work. This decides how much pairing the first two phases need.
+2. Hours per week and start date. The Phase 1 weekend plan assumes both are free.
+3. Will she run Claude Code herself?
+4. Is she the intended user for the 30-item test (BRD risk 1)? If yes, she should not also review its UX, and photo consent (OQ-01) is hers to give.
+5. Who operates production? Whoever holds the database and bucket can technically see the user's data (C10, OQ-02). Decide the account owner for Render and storage before 1.8.
+6. Does she have a phone for 375 px and HEIC testing? (Aditya covers this if not.)
 
 ## 8. Phase 1 decisions needed before either person starts
 
-All have defaults, so a single 60-minute session where Aditya accepts or changes each is enough. Statuses are updated by Aditya afterwards.
+All have defaults; one 60-minute session where Aditya accepts or changes each is enough. Statuses are updated by Aditya afterwards.
 
 | OQ | Needed by | Why it blocks |
 |---|---|---|
-| OQ-04, OQ-05, OQ-06 | Both | Item fields and slots: Mrunmayee's models, Aditya's item form |
+| OQ-04, OQ-05, OQ-06 | Both | Item fields and slots: the closet module, her models, the item form |
 | OQ-07, OQ-08, OQ-16 | Both | Rule thresholds and semantics: her engine and his `rules_cases.jsonl`. OQ-07 needs real thought (the `proposed` rules ELIG-04 and ELIG-05) |
 | OQ-26 | Both | Time windows: Today page control and forecast parameter |
 | OQ-19 | Both | What the 10 s target measures changes loading UX |
 | OQ-17 | Mrunmayee | Snapshot and feedback storage |
 | OQ-03, OQ-22, OQ-23 | Mrunmayee | Local versus deployed Phase 1, stack, derived requirements |
 
-Until OQ-07 is decided neither the engine nor the rules cases should be finalised.
+Until OQ-07 is decided, neither the engine nor the rules cases should be finalised.
 
 ## 9. Working agreements
 
-1. **Gate 0:** the decision session, plus an OpenAPI v0 merged on `develop` covering `spec.md` section 14 with example responses. Mrunmayee writes it with Aditya reviewing as the consumer.
-2. **Contract changes** go through a PR labelled `contract`, touching only the OpenAPI definition and generated types, reviewed by the other person, merged before either builds on it.
-3. **Mock first:** the frontend uses mock handlers derived from the OpenAPI examples until the matching `-api` branch merges.
-4. **Integration check** after every `-api`/`-ui` pair: both run `make up` and walk the flow once at 375 px.
-5. **Cross-review:** every PR has the other person as reviewer. Aditya checks IDs, rules, privacy and the data contract; Mrunmayee checks the UI against what the API actually returns, and the dataset format.
-6. **Decision rights:** Aditya decides behaviour, open questions, UX and copy. Mrunmayee decides implementation within the spec. Disagreements go in `open-questions.md` as a row.
-7. **Small PRs:** merge to `develop` twice a week at least; rebase daily; squash merge.
-8. **No shared files in flight:** ask before editing the other person's files, or put the change in a one-file PR merged the same day.
+1. **Gate 0:** the decision session, then an OpenAPI v0 merged on `develop` covering `spec.md` section 14 with examples. Mrunmayee writes the platform endpoints and the skeleton; Aditya fills in the closet, comfort, gaps and metrics endpoints. Each reviews the other's half.
+2. **Contract changes** go through a PR labelled `contract` touching only the endpoint definitions and generated types, reviewed by the other person.
+3. **Mock first:** the frontend uses mock handlers derived from OpenAPI examples until the matching endpoint merges.
+4. **Integration check** after each phase: both run `make up` and walk the flow at 375 px.
+5. **Cross-review:** every PR has the other as reviewer. Aditya checks behaviour, IDs, privacy, copy and the data contract. Mrunmayee checks API shape, error handling, tests and anything that touches deploy or security.
+6. **Decision rights:** Aditya decides behaviour, open questions, UX and copy. Mrunmayee decides implementation, tooling and infrastructure within the spec. Disagreements go in `open-questions.md` as a row.
+7. **Learning rule:** when she hits something new (CI, deploy, auth), she writes a short "what I learned and how it works" note in the PR description. It doubles as the runbook seed and checks that the idea is understood.
+8. **Small PRs:** merge to `develop` at least twice a week; rebase daily; squash merge.
+9. **Own your directory:** ask before editing the other's files, or put the change in a one-file PR merged the same day.
 
 ## 10. Handoffs
 
 | # | Handoff | From | To | What |
 |---|---|---|---|---|
-| H0 | Gate 0 | Aditya (decisions), Mrunmayee (OpenAPI v0) | Each other | Decisions on the OQ list; OpenAPI v0 and models |
-| H1 | Rules cases | Aditya | Mrunmayee | `rules_cases.jsonl`, written before the engine |
-| H2 | `p1-closet-today-api` | Mrunmayee | Aditya | Real items and recommendations endpoints replace mocks |
-| H3 | `p1-closet-today-ui` | Aditya | Mrunmayee | Screens to deploy; 375 px walkthrough |
+| H0 | Gate 0 | Both | Both | Decisions; OpenAPI v0 and models |
+| H1 | Rules cases | Aditya | Mrunmayee | `rules_cases.jsonl`, before the engine |
+| H2 | Closet and item model | Aditya (API and form) | Mrunmayee | Items she needs to compose outfits; agreed via the data contract |
+| H3 | `p1-today-api` | Mrunmayee | Aditya | Recommendation, explain and worn endpoints replace mocks |
 | H4 | Deployed `v0.1.0` | Mrunmayee | Aditya | URL and login for the 30-item test, which Aditya runs |
-| H5 | Bad and good rankings | Aditya | Mrunmayee | Corpus before the ranking prompt |
-| H6 | `p3-photos-api` | Mrunmayee | Aditya | Draft and confirm endpoints for `TagConfirm` |
+| H5 | Style profile | Aditya | Mrunmayee | Read interface to the profile weights for 2.4 |
+| H6 | Bad and good rankings | Aditya | Mrunmayee | Corpus before the ranking prompt |
+| H7 | `p3-photos-api` | Mrunmayee | Aditya | Draft and confirm endpoints for `TagConfirm` |
