@@ -72,7 +72,7 @@ Then install the commit-msg stage once:
 ```powershell
 uv run pre-commit install --hook-type commit-msg
 ```
-[Likely] This belongs in the setup PR you already own (pre-commit config is Aditya's lane, `plans/split-overview.md` section 3).
+[Likely] This belongs in the setup PR you already own (pre-commit config is Aditya's lane, `docs/plans/split-overview.md` section 3).
 
 ## 4. CI check (add to `ci.yml`)
 
