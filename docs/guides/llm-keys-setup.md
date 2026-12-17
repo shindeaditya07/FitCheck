@@ -1,6 +1,6 @@
 # FitCheck: model API key and local machine setup
 
-Written 2026-12-17. Sources: `docs/integration-contracts.md` (sections 4 and 5), `docs/branching-and-environments.md` (section 4), `docs/open-questions.md` (OQ-02, OQ-12, OQ-22, OQ-27), `AGENTS.md`, `docs/build-plan.md`, `plans/split-overview.md`. Related: [github-settings.md](github-settings.md), [render-setup.md](render-setup.md).
+Written 2026-12-17; updated the same day to match the repo (develop exists, plans under `docs/plans/`, guides under `docs/guides/`). Sources: `docs/integration-contracts.md` (sections 4 and 5), `docs/branching-and-environments.md` (section 4), `docs/open-questions.md` (OQ-02, OQ-12, OQ-22, OQ-27), `AGENTS.md`, `docs/build-plan.md`, `docs/plans/split-overview.md`. Related: [github-settings.md](github-settings.md), [render-setup.md](render-setup.md).
 
 Confidence tags: **[Certain]** = stated in a project doc or checked today. **[Likely]** = strong inference. **[Guessing]** = check before relying on it.
 
@@ -9,7 +9,7 @@ Confidence tags: **[Certain]** = stated in a project doc or checked today. **[Li
 ## Read this first
 
 - **[Certain] The provider is not chosen, so this guide does not pick one.** OQ-12 is open and the choice goes in `docs/adr/0002-model-provider.md`. I did not look up any provider's prices, model IDs or terms; those change, and the reference project's Gemini guide would be wrong to copy. Section 2 gives the test a provider must pass; section 3 says what to record.
-- **[Certain] The key belongs to Mrunmayee.** `plans/split-overview.md` decision 5: production runs on her Render account and **her** model API keys, and she holds the daily budget (`LLM_DAILY_BUDGET_INR`). Aditya never needs the key in plain text. The things you must not forget:
+- **[Certain] The key belongs to Mrunmayee.** `docs/plans/split-overview.md` decision 5: production runs on her Render account and **her** model API keys, and she holds the daily budget (`LLM_DAILY_BUDGET_INR`). Aditya never needs the key in plain text. The things you must not forget:
   - Her key is billed for every call the app makes, including any friend who logs in.
   - She, not Aditya, is the person who can technically read the database and the photo bucket. OQ-02 and BRD contradiction C10 must record this, and the user must be told plainly (branching doc section 3: the user's real data exists only in production).
 - **[Certain] You need a key later than you think.** Phase 1 and Phase 2 use no model at all: the rules engine runs first, and `FakeModelClient` replays recorded outputs. The first real call is Phase 3 (3.1 model client). Do not create a key before then unless you want to try the adapter early.
@@ -138,7 +138,7 @@ cd FitCheck
 ```powershell
 git checkout develop
 ```
-(`develop` exists after github-settings.md section 1.) When `pyproject.toml` and `uv.lock` exist (deliverable 1.1):
+(`develop` exists and is the default branch as of 2026-12-17, so `git pull` is enough once cloned.) When `pyproject.toml` and `uv.lock` exist (deliverable 1.1):
 ```powershell
 uv sync
 ```
@@ -185,7 +185,7 @@ make up
 
 | Phase | You need |
 |---|---|
-| Now | GitHub settings (Aditya) and a Render account (Mrunmayee). No key |
+| Now | Finish GitHub settings (Aditya: fix the ruleset lockout in github-settings.md), join the repo and create a Render account (Mrunmayee). No key |
 | 1.1 to 1.7 | Local tools (5a to 5e). No key |
 | 1.8 | Render staging and production, Postgres plan decision (render-setup.md). No model key |
 | 3 entry | OQ-01, OQ-02 and OQ-12 answered, ADR 0002, provider key, INR prices, budget |

@@ -1,10 +1,20 @@
 # FitCheck: Render setup (staging first, then production)
 
 Repo: <https://github.com/shindeaditya07/FitCheck>
-Written 2026-12-17. Sources: `docs/branching-and-environments.md` (sections 3, 4, 5), `docs/build-plan.md` (1.8, Deployment Architecture, CI/CD Pipeline Detail), `AGENTS.md`, `docs/integration-contracts.md`, `plans/split-overview.md`, and Render's free-tier page (fetched today). Do [github-settings.md](github-settings.md) first.
+Written 2026-12-17. Sources: `docs/branching-and-environments.md` (sections 3, 4, 5), `docs/build-plan.md` (1.8, Deployment Architecture, CI/CD Pipeline Detail), `AGENTS.md`, `docs/integration-contracts.md`, `docs/plans/split-overview.md`, and Render's free-tier page (fetched today). Do [github-settings.md](github-settings.md) first.
 Owner of this guide: **Mrunmayee**. Production and staging run on **her** Render account; Aditya writes the Dockerfiles and workflows and pairs on the first deploy.
 
 Confidence tags: **[Certain]** = a project doc, or Render's page fetched today. **[Likely]** = strong inference. **[Guessing]** = check before relying on it.
+
+---
+
+## Where the repo stands (2026-12-17)
+
+- `develop` exists and is the default branch. `main` and `develop` are protected by `protect-main-develop`; tags `v*` by `protect-release-tags`. The `staging` and `production` GitHub environments were created (not verified through the API).
+- **There is still no Dockerfile, no `.github/workflows/` and no code.** The only things in the repo are docs (`docs/guides/`, `docs/plans/`, the doc set) and `AGENTS.md`. Nothing deployable exists, so **Part 1 is still the only part you can do**, and you can't start Part 2 until Aditya's setup PR (Dockerfiles, `ci.yml`, `staging.yml`) and the 1.8 deploy work land.
+- **Before you can touch the repo:** Mrunmayee must be a collaborator with Write access (github-settings.md section 2). Aditya hasn't invited anyone yet; [Guessing] her GitHub username isn't recorded anywhere.
+- **Heads-up for the setup PR:** until the ruleset's required status checks are relaxed (github-settings.md "Where things stand"), no PR can merge, including the one that adds `ci.yml`. Aditya fixes that first.
+- Your order of work: (1) accept the collaborator invite, (2) Part 1, (3) read `docs/plans/plan-mrunmayee.md` for what 1.8 expects of you, (4) pair with Aditya for Parts 2 and 3 once his workflows exist.
 
 ---
 
