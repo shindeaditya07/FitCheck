@@ -13,7 +13,7 @@ Confidence tags: **[Certain]** = checked today (repo via the GitHub API, or a do
 **Done:** PRs 3, 4 and 5 merged. `develop` exists and is the default. Rebase merging off, auto-delete head branches on, wiki off. Rulesets `protect-main-develop` and `protect-release-tags` exist and are active. Environments were created (I can't read them through the API, so I haven't verified them).
 
 **Fix these now. They will lock you out:**
-1. **`protect-main-develop` requires six status checks** (`lint-backend`, `lint-frontend`, `secret-scan`, `brd-check`, `copy-check`, `container-build`), but there is no `.github/workflows/` yet. A required check that never runs never passes, so **no PR can merge into `develop` or `main`, including the PR that adds `ci.yml`**. Edit the ruleset and untick **Require status checks to pass** (keep the list written down from section 11). Tick it again after `ci.yml` has run once.
+1. **`protect-main-develop` (to become `protect-develop` and `protect-main`, section 4) requires six status checks** (`lint-backend`, `lint-frontend`, `secret-scan`, `brd-check`, `copy-check`, `container-build`), but there is no `.github/workflows/` yet. A required check that never runs never passes, so **no PR can merge into `develop` or `main`, including the PR that adds `ci.yml`**. Edit the ruleset and untick **Require status checks to pass** (keep the list written down from section 11). Tick it again after `ci.yml` has run once.
 2. **"Require branches to be up to date before merging" is on** (`strict`). Untick it; the guide says to leave it off.
 3. **Required approvals is 1 and you are the only collaborator.** You can't approve your own PR, so you are blocked here too. Set it to **0** until Mrunmayee joins, then back to **1**.
 4. **Require conversation resolution before merging** is off; tick it.
@@ -99,35 +99,48 @@ Feature branches (`feature/p1-foundation` etc., branching doc section 2): cut ea
 6. **Automatically delete head branches**: **tick**. Branching doc section 1: "Delete the branch after merge." It only deletes the branch a PR came from; `develop` and `main` are protected by section 4.
 
 ### Which merge button to press (the lesson that matters)
-- `feature/*` → `develop`: **Squash and merge** (branching doc section 1).
-- `develop` → `main` (end of a phase), `hotfix/*` → `main`, and `main` → `develop` (back-merge): **always "Create a merge commit"**. [Likely] Squashing a long-lived branch into another puts a new commit on the target that the source doesn't have, so the next phase-end PR shows old changes again and the two branches diverge.
+- `feature/*` → `develop`: **Squash and merge, always.** One PR becomes one commit on `develop`. Section 4 enforces this: the `develop` ruleset allows squash only, so the other buttons don't appear.
+- `develop` → `main` (end of a phase) and `hotfix/*` → `main`: **Create a merge commit, always.** The `main` ruleset allows merge only. [Likely] Squashing a long-lived branch into another puts a new commit on the target that the source doesn't have, so the next phase-end PR shows old changes again and the two branches diverge.
+- **No back-merge `main` → `develop`.** A squash-only `develop` rejects it. Without it, `develop` is just one merge commit behind `main`, which is harmless. After a hotfix, cherry-pick it onto a `feature/*` branch and squash it into `develop`.
 
-> **Doc conflict (flagged, not edited):** branching doc section 1 says "Squash merge" with no exception, while section 5 steps 3 and 4 merge `develop` into `main` and `main` back into `develop`. Both can't be squash. This guide squashes feature branches only. Proposed edit to section 1: "Squash merge `feature/*` into `develop`. Merge `develop` into `main` and back-merge `main` into `develop` with a merge commit."
+[Certain] Why PR 6 landed as two commits (the branch commit plus a merge commit): the button used was "Create a merge commit" and nothing forbade it. GitHub has no "one commit per PR" rule; squash-only on the target is the way to get it.
+
+> **Doc conflict (flagged, not edited):** branching doc section 1 says "Squash merge" with no exception, and section 5 step 4 says "Merge `main` back into `develop` if a hotfix landed". Squash-only `develop` rules out that back-merge. Proposed edit: squash `feature/*` into `develop`; merge `develop` into `main` with a merge commit; replace step 4 with "cherry-pick a hotfix onto a feature branch".
 
 ---
 
-## 4. Branch ruleset for `main` and `develop` (now)
+## 4. Branch rulesets: one for `develop`, one for `main` (now)
+
+Two rulesets, because the merge methods differ. Everything else is identical.
 
 **Settings** → **Rules** → **Rulesets** → **New ruleset** → **New branch ruleset**.
 
-1. **Ruleset name**: `protect-main-develop`
-2. **Enforcement status**: **Active**
-3. **Bypass list**: empty.
-4. **Target branches** → **Add target** → **Include by pattern** → `main` → add; repeat with `develop`.
-5. **Branch rules**, tick exactly these:
+| | `protect-develop` | `protect-main` |
+|---|---|---|
+| Target branch (Include by pattern) | `develop` | `main` |
+| Allowed merge methods (inside "Require a pull request") | **Squash only** | **Merge only** |
+
+Common settings for both:
+1. **Enforcement status**: **Active**. **Bypass list**: empty.
+2. **Branch rules**, tick exactly these:
    - Restrict creations: unticked. Restrict updates: unticked.
    - **Restrict deletions**: tick.
-   - **Require linear history**: **LEAVE UNTICKED.** [Certain, learned on the sister project LegacyLens] Ticked, GitHub offers only squash, so `develop` and `main` can never be joined by a merge commit, and every phase-end PR becomes a squash that causes the drift described in section 3.
+   - **Require linear history**: **LEAVE UNTICKED.** [Certain, learned on the sister project LegacyLens] Ticked, GitHub offers only squash, so `main` can never receive a merge commit from `develop`.
    - **Require a pull request before merging**: tick; inside it:
-     - Required approvals: **1** [Certain: two people, see "Read this first"]. If Mrunmayee is away and a PR is blocked, the escape hatch in `branching-and-build-sequence.md` rule 6 applies (author may merge a green PR touching only their own directories, with a note). That is a team agreement, not something the ruleset allows, so for that case set approvals to `0` temporarily and set it back.
+     - Required approvals: **1** once Mrunmayee is a collaborator; **0** until then, because you can't approve your own PR. If she is away and a PR is blocked, the escape hatch in `docs/plans/branching-and-build-sequence.md` rule 6 applies (a team agreement, not something the ruleset allows), so set approvals to `0` temporarily and set it back.
      - **Dismiss stale pull request approvals when new commits are pushed**: tick.
      - **Require review from Code Owners**: tick **only after `CODEOWNERS` exists** (section 10).
      - **Require conversation resolution before merging**: tick.
+     - **Allowed merge methods**: as in the table. Untick the others.
    - **Require status checks to pass**: unticked for now (section 11).
    - **Block force pushes**: tick. Branching doc section 1: "Never force-push `develop` or `main`."
-6. **Create**.
+3. **Create**.
 
-Check: **Rules** → **Rulesets** shows `protect-main-develop` as *Active*. Don't also add old-style rules under **Settings** → **Branches**.
+**Converting the existing ruleset:** edit `protect-main-develop`, remove `main` from its targets, rename it `protect-develop`, set allowed methods to squash only; then create `protect-main` as above (or duplicate it, change the target to `main`, and allow merge only).
+
+Check: **Rules** → **Rulesets** shows both as *Active*. Open a test PR into `develop`: only **Squash and merge** should appear. Open a `develop` → `main` PR: only **Create a merge commit**. Don't also add old-style rules under **Settings** → **Branches**.
+
+**One commit per PR branch** (as opposed to one commit on `develop`) is not something GitHub enforces. If you want it anyway, add a `single-commit` job to `ci.yml` that fails when a PR has more than one commit, and add it to the required checks. [Likely] It isn't needed, because squash already gives `develop` one commit per PR.
 
 ---
 
@@ -218,7 +231,7 @@ Add them as each job first appears on a PR (branching doc section 2 lists which 
 | `feature/p1-closet-today` | the API-types check (`make check-types`) |
 
 Steps:
-1. **Settings** → **Rules** → **Rulesets** → `protect-main-develop` → edit.
+1. **Settings** → **Rules** → **Rulesets** → `protect-develop` and `protect-main` → edit each.
 2. Tick **Require status checks to pass**.
 3. **Require branches to be up to date before merging**: leave unticked (extra CI run on every PR; two people with small PRs, see build sequence rule 4).
 4. **Add checks** → search and add each.
@@ -267,7 +280,7 @@ The workflows are written by Aditya; the secret names above must match what he w
 ## Verify it yourself (30 seconds, after any rule change)
 
 Ask Claude to re-read the settings through the API, or check by eye:
-- `protect-main-develop`: deletion block, force-push block, pull request (1 approval). **No linear history.**
+- `protect-develop` (squash only) and `protect-main` (merge only): deletion block, force-push block, pull request. **No linear history.**
 - `protect-release-tags`: type **tag**, pattern `refs/tags/v*`.
 - Settings → General: merge commit **on**, squash **on**, rebase **off**, auto-delete **on**.
 - A `develop` → `main` PR must show **Create a merge commit** on its button, not squash.
