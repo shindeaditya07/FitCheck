@@ -172,7 +172,9 @@ The rules live in a versioned table (`services/api/rules/rules_table.yaml`, sche
 | `wind_max` (km/h) | Rain-and-wind tolerance adjustment (section 12.1) |
 | `uv_max` | Shown to the user; passed to ranking. No rule uses it (C13) |
 
-Time windows (assumption A4, decided OQ-26 2026-12-22): `morning` (06:00 to 12:00), `afternoon` (12:00 to 17:00), `evening` (17:00 to 19:00), `night` (19:00 to 24:00), in the city's local time zone. The user selects **one or more** windows, for one outfit worn across them. The aggregates above are taken over the hours of all selected windows (lowest minimum, highest maximum, highest rain probability), so an outfit that passes the rules is safe for every selected window. A selection that spans several bands produces a layered outfit (below). Ranking and the explain view say which windows were selected.
+Time windows (assumption A4, decided OQ-26 2026-12-22): `morning` (06:00 to 12:00), `afternoon` (12:00 to 17:00), `evening` (17:00 to 19:00), `night` (19:00 to 24:00), in the city's local time zone. The user selects **one or more** windows, for one outfit worn across them. The aggregates above are taken over the hours of all selected windows (lowest minimum, highest maximum, highest rain probability), so an outfit that passes the rules is safe for every selected window. A selection that spans several bands produces a layered outfit (below). Ranking and the explain view say which date and windows were selected.
+
+Date: the user also picks a `date` (default today), so outfits can be planned ahead. Allowed dates run from today to six days ahead, the extent of the 7-day forecast (`integration-contracts.md`); beyond that the picker is disabled. Windows already ended today are hidden for today. One date and one outfit per request (no multi-day trips). This replaces the old `now` and `tomorrow` options (OQ-26).
 
 ### 9.2 Bands (starter values, assumption A5)
 
@@ -293,13 +295,13 @@ All routes need the signed-in user except `/healthz` and `/readyz`. Without a da
 | `GET /api/v1/profile`, `PUT /api/v1/profile` | Default city, comfort answers, offset (read-only) |
 | `GET /api/v1/locations/search?q=` | City search (FR-01) |
 | `POST /api/v1/locations/from-device` | `{lat, lon}` in, nearest city out; coordinates not stored or logged |
-| `GET /api/v1/forecast?windows=` (one or more of `morning,afternoon,evening,night`) | Window aggregates and source (`live` or `last_success` with timestamp) |
+| `GET /api/v1/forecast?date=&windows=` (`date` is `YYYY-MM-DD` in the city's time zone, today to +6 days; one or more of `morning,afternoon,evening,night`) | Window aggregates and source (`live` or `last_success` with timestamp) |
 | `GET /api/v1/items`, `POST /api/v1/items` | List, create (manual) |
 | `GET/PATCH/DELETE /api/v1/items/{id}` | Detail, edit, delete (deletes the photo too) |
 | `POST /api/v1/items/photo` | Upload; validate type and size; strip EXIF; returns a draft with suggestions (Phase 3) |
 | `POST /api/v1/items/drafts/{id}/confirm` | Every field confirmed or corrected; creates the item |
 | `GET /api/v1/items/{id}/photo` | Streams the photo after an ownership check. Never a public or long-lived URL |
-| `POST /api/v1/recommendations` | `{occasion, windows}` → ranked outfits (`windows` is a non-empty list) |
+| `POST /api/v1/recommendations` | `{occasion, date, windows}` → ranked outfits (`windows` is a non-empty list; `date` is today to +6 days) |
 | `GET /api/v1/recommendations/{id}/explain` | NFR-05 view |
 | `POST /api/v1/recommendations/{id}/worn` | DR-02 |
 | `POST /api/v1/feedback` | FR-10 |
