@@ -23,8 +23,8 @@ Run the decision session on the Phase 1 blockers (`split-overview.md` section 8)
 | 2 | `feature/p1-rules-cases` | `scripts/copy_check.py` with the AGENTS.md word list and tests; `evals/datasets/rules_cases.jsonl`, 150+ cases including every threshold edge, in the `reference-closets.md` section 3.1 format | Mrunmayee (runs the engine against it) | `make copy-check` |
 | 3 | `feature/p1-closet` | 1.7 closet slice, full stack: `closet/` module (items CRUD with the data-contract validation, `user_id` filtering) and its endpoints; Closet list, ItemNew and `ItemForm` (all fields, edit, delete, one-piece garments); city search in Setup | Mrunmayee | `make test && npm test && make check-types` |
 | 4 | `feature/p1-today-ui` | 1.7 Today page: occasion, window, top 3 outfits, templated reasons, "why not" drawer, "I'm wearing this"; `OutfitCard`, `ExplainDrawer`. On mocks until Mrunmayee's `p1-today-api` merges (H3) | Mrunmayee | `npm test`, `make check-types`, 375 px walkthrough |
-| 5 | `feature/p1-login-ui` | Login page, CSRF handling in the API client, session-expired flow. Pair on the first deploy (1.8): you also write `staging.yml` and `release.yml` and the Dockerfile tweaks it needs; she sets the secrets and runs Render | Mrunmayee | `npm test` |
-| gate | 1.9 | Write the 30-item test protocol and run it with the user: time per item, drop-off point, follow-up questions | | 30 items in two weeks |
+| 5 | `feature/p1-login-ui` | Login page, CSRF handling in the API client, session-expired flow. Built last (one release, OQ-03): after Phase 3, pair on the first deploy (1.8): you also write `staging.yml` and `release.yml` and the Dockerfile tweaks it needs; she sets the secrets and runs Render | Mrunmayee | `npm test` |
+| gate | 1.9 | Write the 30-item test protocol; run it with the user after the single release: time per item, drop-off point, follow-up questions | | 30 items in two weeks |
 
 Notes:
 - **`rules_cases.jsonl` is on the critical path** (H1). Write it in tranches by rule (ELIG-01 to 03 first) from `spec.md` section 9, not from her code, so it is an independent reading. Ambiguity goes in `open-questions.md` as a row.
@@ -41,7 +41,7 @@ Notes:
 | 6 | `feature/p2-comfort-feedback` | Full stack: 2.1 Setup flow (three questions), `comfort/` offset formula and offset history; 2.3 `FeedbackPrompt` on next open, Feedback page, feedback endpoint (offset ±0.5, clamp ±6; style weights ±0.1, clamp ±1; weather summary stored with the event). Tests at the clamp edges | Mrunmayee |
 | 7 | `feature/p2-style-seed` | 2.2 40 flat-lay garment cards (no people), attribute-tagged, balanced across every subcategory, selection of 5 to 10, initial style-profile weights; pending OQ-09 on sourcing. Expose the profile read interface for her 2.4 (H5) | Mrunmayee |
 | 8 | `feature/p2-style-metrics` | 2.5 user metrics endpoint and Metrics page: items, just-right rate with Wilson interval, liked rate, weekly streak, offset history | Mrunmayee |
-| tag | `v0.2.0` | With her `p2-prescore-admin` merged |  |
+| merge point | Phase 2 | With her `p2-prescore-admin` merged; no tag (one release, `v1.0.0` after Phase 3) |  |
 
 Seed metadata must pass `make copy-check`.
 

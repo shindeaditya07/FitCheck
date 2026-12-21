@@ -12,9 +12,9 @@ FitCheck is built in the BRD's four phases (BRD section 13). Each phase has a cl
 
 **Core principle:** build the thing that can tell you if you are right before building the thing you want to be right. The rules table and its edge-case tests come before composition; the ranking validators and fallback come before the model.
 
-**The real critical path is not code.** It is the user logging 30 items (BRD section 11, highest risk: High likelihood, High impact). Phase 1 ends with that test, not with a deploy.
+**The real critical path is not code.** It is the user logging 30 items (BRD section 11, highest risk: High likelihood, High impact). Under the one-release model (OQ-03, decided 2026-12-22) the app is built and run locally through Phases 1 to 3, deployed once, and the 30-item test runs on that release; refinements ship as later releases.
 
-**Estimate:** Phase 1 core in a weekend is realistic only for a local build with the manual form and rules table. Auth and a private deployment add 2 to 3 evenings. Phase 2 about 1 to 2 weeks, Phase 3 about 2 to 3 weeks, assuming Claude Code writes most of the implementation and Aditya reviews it (estimates, not commitments). Labelling reference closets is Aditya's time: plan 4 to 6 hours.
+**Estimate:** Phase 1 core in a weekend is realistic only for a local build with the manual form and rules table. Auth and the private deployment (1.8) add 2 to 3 evenings and now come after Phase 3. Phase 2 about 1 to 2 weeks, Phase 3 about 2 to 3 weeks, assuming Claude Code writes most of the implementation and Aditya reviews it (estimates, not commitments). Labelling reference closets is Aditya's time: plan 4 to 6 hours.
 
 ---
 
@@ -114,7 +114,7 @@ fitcheck/
 
 ### Goal
 
-Given a city, a window and an occasion, show a weather-safe outfit from a manually entered closet, with every exclusion explained. Then put it in the user's hands and find out whether they will log 30 items.
+Given a city, a window and an occasion, show a weather-safe outfit from a manually entered closet, with every exclusion explained. It runs locally with `make up`; nothing is deployed until the final release stage.
 
 ### Deliverables
 
@@ -143,10 +143,10 @@ Given a city, a window and an occasion, show a weather-safe outfit from a manual
 
 **1.8 User auth and private deploy**
 - DR-01 (one user from env, Argon2id, cookie sessions, CSRF, login rate limit). `/healthz`, `/readyz`. Production on Render with managed PostgreSQL. No photos yet, so no bucket needed in production until Phase 3.
-- Skip only if the 30-item test runs on Aditya's machine with the user present (OQ-03).
+- **Final release stage (OQ-03, 2026-12-22):** this is built after Phase 3, not between phases. Until then everything runs locally. This stage also covers the staging deploy, `staging.yml`, `release.yml` and tag `v1.0.0`.
 
 **1.9 Thirty-item adoption test (BRD risk 1)**
-- The user logs at least 30 real items with the manual form. Record time per item and drop-off point. **Gate:** if fewer than 30 items in two weeks, stop and revisit before Phase 2. Photo tagging (Phase 3) is the BRD's answer to logging effort, but it only helps if the user agrees to photograph their wardrobe (OQ-01).
+- The user logs at least 30 real items with the manual form. Record time per item and drop-off point. Runs after the single release. **Gate:** if fewer than 30 items in two weeks, stop and revisit; changes ship as a later release. Photo tagging (Phase 3) is the BRD's answer to logging effort, but it only helps if the user agrees to photograph their wardrobe (OQ-01).
 
 **Rationale for phase ordering:** the rules engine is the safety boundary for everything the model will later do. It is built and tested to 100% before any model exists.
 
@@ -309,7 +309,7 @@ BRD section 11 risks first, then risks this doc set adds.
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| User does not log their wardrobe (BRD) | High | High | Phase 1 ends with the 30-item test (1.9); manual form stays usable; gate before Phase 2 |
+| User does not log their wardrobe (BRD) | High | High | 30-item test (1.9) runs right after the single release; manual form stays usable; refinements ship as later releases. Accepted risk: all three phases are built before this is known |
 | Photo tags are often wrong (BRD) | Medium | Medium | Mandatory per-field confirmation; per-field correction rate; labelled photo set |
 | Model recommends unsafe weather choices (BRD) | Medium | High | FR-07 first; model sees only eligible outfits; R2 rejects unknown IDs; fallback always valid |
 | Comfort offset drifts (BRD) | Medium | Low | 0.5 °C step, ±6 °C cap, history with manual reset |
@@ -321,7 +321,7 @@ BRD section 11 risks first, then risks this doc set adds.
 | Model latency breaks the 10 s target | Medium | Medium | 7 s model budget; fallback on timeout; p95 measured |
 | Model cost grows with usage | Low (one user) | Low | Daily INR budget; fallback when exceeded |
 | Starter band thresholds are wrong for the user | High | Medium | Bands are config; tune from feedback data after 4 weeks |
-| Phase 1 weekend overruns because of auth and deploy | High | Low | Split: local weekend build, then 1.8 deploy |
+| Phase 1 weekend overruns because of auth and deploy | High | Low | Local build first; 1.8 deploy is the final stage after Phase 3 |
 
 ---
 
@@ -331,7 +331,7 @@ Each is in `open-questions.md` with options and a default.
 
 1. Resolve the BRD contradictions C1 to C3 (manual form phase, garment shape fields, one-piece garments) before 1.2, because they change the data model.
 2. Confirm the proposed rules ELIG-04 and ELIG-05 and the starter bands before 1.5.
-3. Decide whether Phase 1 is local only or deployed (OQ-03).
+3. Decided (OQ-03, 2026-12-22): one release, built locally, deployed once at the end.
 4. Choose the database and photo storage (`docs/adr/0001-database-and-storage.md`) and hosting (`docs/adr/0003-hosting.md`).
 5. Choose the model provider before Phase 3 (`docs/adr/0002-model-provider.md`).
 6. Get photo consent from the user before Phase 3 (BRD section 14).

@@ -10,7 +10,7 @@
 
 | ID | Question | Why it matters | Default used until decided | Status |
 |---|---|---|---|---|
-| OQ-03 | Is Phase 1 local only (on Aditya's machine) or deployed for the user? | NFR-01 applies once real data is stored; deploying needs auth (DR-01), which does not fit a weekend (C11) | Weekend build is local; deploy with auth in 1.8 before the 30-item test | Open |
+| OQ-03 | Is Phase 1 local only (on Aditya's machine) or deployed for the user? | NFR-01 applies once real data is stored; deploying needs auth (DR-01), which does not fit a weekend (C11) | Decided (2026-12-22): build everything locally and deploy once at the end as one release; refinements ship as later releases. 1.8 auth and deploy moves after Phase 3; the 30-item test runs on that release | Decided (2026-12-22) |
 | OQ-04 | Move FR-05 (manual closet form) from Phase 2 to Phase 1? | BRD section 13 gives Phase 1 "a manual closet form" but schedules FR-05 in Phase 2 (C1) | Yes, FR-05 in Phase 1 | Decided (2026-12-22) |
 | OQ-05 | Add `subcategory`, `sleeve` and `length` to the item fields? | FR-07 (sleeveless) and FR-04 (shorts) need them; FR-05 and BRD section 8 do not list them (C2) | Yes (`data-contract.md` A1) | Decided (2026-12-22) |
 | OQ-06 | Add a one-piece slot (dress, jumpsuit, overalls) that replaces top plus bottom? | FR-08 as written cannot recommend a dress, which conflicts with "no gendered categories" (C3) | Yes (A2) | Decided (2026-12-22) |
@@ -21,7 +21,7 @@
 | OQ-19 | Is the 10-second target measured from opening the app, or from requesting the recommendation? | BRD section 3 says "of opening the app"; NFR-03 says the recommendation "returns within 10 seconds" (C9) | NFR-03 (request to response) is the gate; time from open to first outfit is also reported | Decided (2026-12-22) |
 | OQ-22 | Confirm PostgreSQL, an S3-compatible private bucket and Render | The BRD names only React, TypeScript and FastAPI (A10 to A12) | As stated; recorded in ADRs 0001 and 0003 | Decided (2026-12-22) |
 | OQ-23 | Accept the derived requirements DR-01 to DR-10, including account deletion (DR-09)? | They are not in the BRD but are needed to meet NFR-01 to NFR-06 (`spec.md` section 8.2) | All accepted; DR-09 can be dropped without affecting others | Decided (2026-12-22) |
-| OQ-26 | Confirm the four time windows: now (3 h), today (08 to 20), evening (18 to 24), tomorrow (08 to 20) | FR-02 says "chosen time window" without defining one (A4) | As stated | Open |
+| OQ-26 | Confirm the four time windows: now (3 h), today (08 to 20), evening (18 to 24), tomorrow (08 to 20) | FR-02 says "chosen time window" without defining one (A4) | Decided (2026-12-22): changed to morning (06 to 12), afternoon (12 to 17), evening (17 to 19), night (19 to 24); the user can select several for one outfit across them; no `now` or `tomorrow` window | Decided (2026-12-22) |
 
 ## Blocks Phase 2
 

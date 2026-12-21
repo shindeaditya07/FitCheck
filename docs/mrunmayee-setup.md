@@ -51,7 +51,7 @@ Never use real user data outside production. Never ask her to paste a secret int
 | Render account, services, managed PostgreSQL, staging and production | Repo, `develop`, branch protection, `CODEOWNERS` |
 | All secrets: Render env vars and GitHub Actions secrets (values stay with you) | `docker-compose.yml`, Dockerfiles, `Makefile`, pre-commit |
 | Model API key(s) and the daily budget (`LLM_DAILY_BUDGET_INR`) | `.github/workflows/` including `ci.yml`, `staging.yml`, `release.yml` (you review each PR) |
-| Release approval and tags (`v0.1.0` and later) | `.env.example` variable names, rule-threshold approval, open-question decisions |
+| Release approval and tags (`v1.0.0` and later) | `.env.example` variable names, rule-threshold approval, open-question decisions |
 | Runbook and ADRs | Datasets for rules cases and rankings, the 30-item test |
 
 Notes:

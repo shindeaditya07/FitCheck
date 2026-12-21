@@ -34,7 +34,7 @@ Why this seam: it follows the module directories already in `build-plan.md` (`cl
 | Observability and operations: health checks, logs without personal content, runbook | 1.8, 3.8 |
 | Scheduled jobs | 2.6 |
 
-To make deployment learnable and not just assigned, **the first deploy (1.8) is a pairing session**: she drives Render and the secrets, Aditya shares the Dockerfiles and workflow files he wrote, so both can operate it.
+To make deployment learnable and not just assigned, **the first deploy (1.8, the final stage after Phase 3) is a pairing session**: she drives Render and the secrets, Aditya shares the Dockerfiles and workflow files he wrote, so both can operate it.
 
 ## 3. Ownership map (by directory)
 
@@ -129,7 +129,7 @@ Until OQ-07 is decided, neither the engine nor the rules cases should be finalis
 | H1 | Rules cases | Aditya | Mrunmayee | `rules_cases.jsonl`, before the engine |
 | H2 | Closet and item model | Aditya (API and form) | Mrunmayee | Items she needs to compose outfits; agreed via the data contract |
 | H3 | `p1-today-api` | Mrunmayee | Aditya | Recommendation, explain and worn endpoints replace mocks |
-| H4 | Deployed `v0.1.0` | Mrunmayee | Aditya | URL and login for the 30-item test, which Aditya runs |
+| H4 | Deployed `v1.0.0` (after Phase 3) | Mrunmayee | Aditya | URL and login for the 30-item test, which Aditya runs |
 | H5 | Style profile | Aditya | Mrunmayee | Read interface to the profile weights for 2.4 |
 | H6 | Bad and good rankings | Aditya | Mrunmayee | Corpus before the ranking prompt |
 | H7 | `p3-photos-api` | Mrunmayee | Aditya | Draft and confirm endpoints for `TagConfirm` |

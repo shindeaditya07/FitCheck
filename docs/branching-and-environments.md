@@ -48,27 +48,27 @@ Rules:
 
 ### `feature/p1-auth-deploy`
 - **Contains:** 1.8 user auth and private deploy
-- **Merges into:** `develop`, then `main` with tag `v0.1.0`
-- **Depends on:** `feature/p1-closet-today`
+- **Merges into:** `develop`, then `main` with tag `v1.0.0`
+- **Depends on:** all Phase 1, 2 and 3 branches merged (one release, deployed once at the end; OQ-03, 2026-12-22)
 - **Validation:** `make test`; staging synthetic check green
-- **Then:** 1.9 thirty-item test runs on production. Not a branch; a gate before Phase 2.
+- **Then:** 1.9 thirty-item test runs on production. Not a branch; later changes ship as further releases.
 
 ### `feature/p2-comfort-feedback`
 - **Contains:** 2.1 setup flow, 2.3 feedback, 2.6 retention sweep
 - **Merges into:** `develop`
-- **Depends on:** Phase 1 tagged, 30-item gate passed
+- **Depends on:** Phase 1 branches merged to `develop`
 - **Validation:** `make test && make eval-smoke && make brd-check`
 
 ### `feature/p2-style-metrics`
 - **Contains:** 2.2 style seed, 2.4 style term in pre-score, 2.5 metrics page
-- **Merges into:** `develop`, then `main` with tag `v0.2.0`
+- **Merges into:** `develop`
 - **Depends on:** `feature/p2-comfort-feedback`
 - **Validation:** `make test && make eval-smoke && make copy-check`
 
 ### `feature/p3-ranking`
 - **Contains:** 3.1 model client, 3.2 validators and fallback, 3.3 ranking prompt and eval
 - **Merges into:** `develop`
-- **Depends on:** Phase 2 tagged
+- **Depends on:** Phase 2 branches merged to `develop`
 - **Validation:** `make test && make eval-smoke && make eval MAX_COST_INR=50`
 
 ### `feature/p3-photos`
@@ -79,19 +79,19 @@ Rules:
 
 ### `feature/p3-gaps-hardening`
 - **Contains:** 3.6 gap analysis, 3.7 injection fixtures, 3.8 runbook and README
-- **Merges into:** `develop`, then `main` with tag `v0.3.0`
+- **Merges into:** `develop`
 - **Depends on:** `feature/p3-ranking`, `feature/p3-photos`
 - **Validation:** `make test && make eval-smoke && make eval MAX_COST_INR=50 && make brd-check`
 
 ### Dependency graph
 
 ```
-p1-foundation ─> p1-weather-rules ─> p1-closet-today ─> p1-auth-deploy ─> [30-item gate] (v0.1.0)
-                                                                              │
-                                                  p2-comfort-feedback ─> p2-style-metrics (v0.2.0)
+p1-foundation ─> p1-weather-rules ─> p1-closet-today ─> p2-comfort-feedback ─> p2-style-metrics
                                                                               │
                                                   p3-ranking ─┬─> p3-photos ──┤
-                                                              └───────────────┴─> p3-gaps-hardening (v0.3.0)
+                                                              └───────────────┴─> p3-gaps-hardening
+                                                                                          │
+                                                       p1-auth-deploy ─> v1.0.0 ─> [30-item test]
 ```
 
 `p3-photos` cannot start until the user has agreed to photograph their wardrobe and photo hosting is decided (BRD section 14).
@@ -145,7 +145,7 @@ Secrets live in the hosting provider's secret store or GitHub Actions secrets, n
 
 1. `feature/*` PR into `develop`; CI green; squash merge.
 2. `staging.yml` deploys `develop`; seeds a synthetic closet; runs the synthetic check (one recommendation per occasion, valid and under 10 s).
-3. At the end of a phase, merge `develop` into `main`; tag `v0.<phase>.0`; `release.yml` requires CI green on the tagged commit, deploys after approval and runs the production smoke check: `/readyz` 200 and a forecast for a fixed test city. It never calls a route that reads the user's data.
+3. Once, when all three phases are done (one release, OQ-03): merge `develop` into `main`; tag `v1.0.0`; later refinements get `v1.x.0`; `release.yml` requires CI green on the tagged commit, deploys after approval and runs the production smoke check: `/readyz` 200 and a forecast for a fixed test city. It never calls a route that reads the user's data.
 4. Merge `main` back into `develop` if a hotfix landed.
 
 Rollback: redeploy the previous tag. Migrations are backward compatible for one release so a rollback does not need a downgrade.
