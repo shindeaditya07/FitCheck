@@ -47,7 +47,7 @@ Facts about Open-Meteo in this file were checked against its documentation and t
 | `latitude`, `longitude` | The city centroid from `City` |
 | `hourly` | `apparent_temperature,precipitation_probability,wind_speed_10m,uv_index` |
 | `timezone` | `auto` |
-| `forecast_days` | 7 (gap analysis needs a week; recommendations use the window) |
+| `forecast_days` | 7 (gap analysis needs a week; recommendations use the chosen date and windows, so planning ahead is limited to today plus 6 days) |
 | `wind_speed_unit` | `kmh` |
 | `temperature_unit` | `celsius` |
 

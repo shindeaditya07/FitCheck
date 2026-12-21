@@ -24,8 +24,8 @@ Attend the decision session on the Phase 1 blockers (`split-overview.md` section
 | 2 | `feature/p1-weather-rules` (part 1) | **Learn** 1.4 geocoding, `load-cities`, nearest city, forecast client with cache, `last_success` fallback, explicit timeouts and retries, recorded fixtures | Aditya | `make test`, including the network-blocked test |
 | 3 | `feature/p1-weather-rules` (part 2) | 1.5 `rules_table.yaml` loader and engine against Aditya's `rules_cases.jsonl` (H1), then 1.6 composition and pre-score. Reads items through the closet model (H2) | Aditya | `make test && make eval-smoke`, 100% rules cases |
 | 4 | `feature/p1-today-api` | `POST /recommendations`, `/explain`, `/worn`, `/forecast`, `/locations/*`, `/profile`; regenerate OpenAPI types | Aditya | `make test && make check-types` |
-| 5 | `feature/p1-auth-deploy` | **Learn** 1.8 DR-01 auth (Argon2id, cookie sessions, CSRF, rate limit), `/healthz`, `/readyz`; on your Render account: services, managed PostgreSQL, environment variables and secrets; GitHub Actions secrets for `staging.yml` and `release.yml` (Aditya writes the workflows); the release approval and tag `v0.1.0`. **Pairing session with Aditya** | Aditya | `make test`; staging synthetic check green |
-| gate | 1.9 | Watch production logs and the health checks during the 30-item test; fix anything that blocks logging | | 30 items in two weeks |
+| 5 | `feature/p1-auth-deploy` | **Learn** 1.8 DR-01 auth (Argon2id, cookie sessions, CSRF, rate limit), `/healthz`, `/readyz`; on your Render account: services, managed PostgreSQL, environment variables and secrets; GitHub Actions secrets for `staging.yml` and `release.yml` (Aditya writes the workflows); the release approval and tag `v1.0.0`. **Built last, after Phase 3 (one release, OQ-03); pairing session with Aditya** | Aditya | `make test`; staging synthetic check green |
+| gate | 1.9 | After the single release, watch production logs and the health checks during the 30-item test; fix anything that blocks logging | | 30 items in two weeks |
 
 Notes:
 - Steps 1 and 2 run while Aditya writes `rules_cases.jsonl`, the closet slice and the web scaffold. Do not finalise the engine before OQ-07 is decided. Start with the YAML loader and the ELIG-01 to 03 tranche once his cases land.
@@ -39,9 +39,9 @@ Notes:
 |---|---|---|---|
 | 6 | `feature/p2-retention` | **Learn** 2.6 daily retention sweep as a scheduled job (snapshots older than 30 days deleted, recommendations keep their summary) and its test | Aditya |
 | 7 | `feature/p2-prescore-admin` | 2.4 style term in pre-score, reading the style profile through the interface agreed in H5; DR-10 admin aggregate metrics endpoint with its own credential and no per-user data | Aditya |
-| tag | `v0.2.0` | `develop` to `main` after Aditya's Phase 2 branches are integrated; `release.yml` approval and production smoke check | |
+| merge point | Phase 2 | Aditya's Phase 2 branches integrated on `develop`; no tag or deploy (one release, OQ-03) | |
 
-Prerequisite: Phase 1 tagged, 30-item gate passed. Phase 2 is lighter for you by design: use it to practise a release and a rollback on staging, review Aditya's dependency-audit job, and write the first draft of `docs/runbook.md`.
+Prerequisite: Phase 1 branches merged. Phase 2 is lighter for you by design: use it to prepare the release (a rollback rehearsal can wait until staging exists in the final stage), review Aditya's dependency-audit job, and write the first draft of `docs/runbook.md`.
 
 ## Phase 3 (the AI lane)
 
@@ -52,7 +52,7 @@ Entry gate: OQ-01 and OQ-02 answered; OQ-12 decides the provider.
 | 8 | `feature/p3-ranking` | **Learn** 3.1 `ModelClient`, `FakeModelClient`, per-call log, daily INR budget, circuit breaker, ADR 0002. 3.2 validators R1 to R7 and the fallback against Aditya's corpus (H6), 95% branch coverage on `ranking/`. 3.3 prompt `0.1.0.md`, `make eval MAX_COST_INR=50`, scoring, latency p95 | Aditya |
 | 9 | `feature/p3-photos-api` | **Learn** 3.4 private bucket, magic-byte validation, size limit, re-encode, EXIF strip, ownership-checked streaming. 3.5 upload, draft, confirm endpoints with `field_sources`; vision tagging prompt; `make eval-tags` | Aditya |
 | 10 | `feature/p3-hardening` | 3.7 injection fixtures wired into tests (Aditya authors them); 3.8 runbook finished: what can fail (forecast, model, budget, bucket, DB), how to detect, how to recover; production smoke check | Aditya |
-| tag | `v0.3.0` | After the integration walkthrough | |
+| merge point | Phase 3 | After the integration walkthrough; then the final release stage (1.8 auth and deploy, tag `v1.0.0`) | |
 
 Write the validators and the prompt only after the bad and good rankings are merged. Accepting one seeded bad ranking or rejecting a good one fails CI. Reason-faithfulness labelling stays with Aditya.
 
@@ -66,7 +66,7 @@ Write the validators and the prompt only after the bad and good rankings are mer
 | H1 | Questions on ambiguous rules | `rules_cases.jsonl` |
 | H2 | What the engine needs from items | Item module and schema (from `data-contract.md`) |
 | H3 | Recommendation endpoints, real not mocked | Bug reports from the walkthrough |
-| H4 | Deployed `v0.1.0` | 30-item test results |
+| H4 | Deployed `v1.0.0` (after Phase 3) | 30-item test results |
 | H5 | The pre-score's read interface | Style-profile weights |
 | H6 | Questions about failure modes | Bad and good rankings corpus |
 | H7 | Draft and confirm endpoints | `TagConfirm` and photo screens |

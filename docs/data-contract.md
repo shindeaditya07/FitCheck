@@ -128,7 +128,8 @@ The table file carries `rules_version` (semver). Any change to a row bumps it. B
 | `user_id` | uuid | |
 | `fetched_at` | UTC timestamp | When the provider answered, not when it was shown. |
 | `source` | enum | `live` \| `last_success` |
-| `window` | enum | `now` \| `today` \| `evening` \| `tomorrow` (A4) |
+| `date` | date | Local date in the city's time zone; today to +6 days (A4). |
+| `windows` | non-empty list of enum | each `morning` \| `afternoon` \| `evening` \| `night` (A4) |
 | `hourly` | array of `{time, apparent_temperature, precipitation_probability, wind_speed_10m, uv_index}` | Window hours only. |
 | `aggregates` | WeatherSummary | |
 | `expires_at` | UTC timestamp | `fetched_at` + 30 days; deleted by the retention sweep (DR-08). |
@@ -146,7 +147,9 @@ The table file carries `rules_version` (semver). Any change to a row bumps it. B
 | `recommendation_id` | uuid | |
 | `user_id` | uuid | |
 | `created_at` | UTC timestamp | |
-| `occasion`, `window` | enum | |
+| `occasion` | enum | |
+| `date` | date | As above (A4). |
+| `windows` | non-empty list of enum | As above (A4). |
 | `snapshot_id` | uuid \| null | `null` after the snapshot expires. |
 | `weather` | WeatherSummary | |
 | `rules_version`, `brd_version` | string | |
@@ -241,7 +244,7 @@ These are my reading of the BRD where it is silent. Change them here before the 
 - **A1. Garment shape fields.** FR-07 (sleeveless) and FR-04 (shorts) need `sleeve` and `length`, which FR-05 does not list. Added with `subcategory` (C2).
 - **A2. One-piece garments.** Dresses, jumpsuits and overalls are a `one_piece` slot that replaces top plus bottom (C3).
 - **A3. Formality is 1 to 5**, with the occasion ranges above. "Office" varies a lot by workplace; the ranges are config, not code.
-- **A4. Time windows** are `now` (3 h), `today` (08 to 20), `evening` (18 to 24), `tomorrow` (08 to 20), local time.
+- **A4. Time windows** are `morning` (06 to 12), `afternoon` (12 to 17), `evening` (17 to 19), `night` (19 to 24), local time. One or more can be selected on a chosen `date` (today to +6 days); aggregates cover all selected hours (OQ-26, 2026-12-22).
 - **A5. Band thresholds and warmth limits** in `spec.md` section 9.2 are starter values, to tune from feedback.
 - **A6. Comfort rules use personal feels-like; the rain rule uses the raw forecast.**
 - **A7. Initial offset formula** with reference values 22 °C (shorts) and 16 °C (jacket), and tolerance adjustments of −1.5 / 0 / +1.0 °C in wind or rain (`spec.md` section 12.1).

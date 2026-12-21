@@ -36,7 +36,7 @@ Base model stays as in `branching-and-environments.md` section 1: `main`, `devel
 5. **Own-directory rule:** you only change files in your own directories (`split-overview.md` section 3). If you must change the other person's file, either ask, or make it a one-file PR labelled `cross-owner`, reviewed by the owner and merged the same day.
 6. **Review within one working day.** A PR waiting longer than that is escalated by message, not by waiting. If the reviewer is away, the author may merge a green PR that only touches their own directories after leaving a note, and the reviewer reviews afterwards.
 7. **`develop` is always green and always deployable to staging.** Whoever breaks it fixes it first, and nothing else merges until it is fixed.
-8. **Releases:** Mrunmayee merges `develop` into `main` and tags at the end of each phase, because she runs Render and holds the secrets. Aditya approves the tag in the `release.yml` environment, so each tag has two people's sign-off.
+8. **Releases:** one release (OQ-03, 2026-12-22). Mrunmayee merges `develop` into `main` and tags `v1.0.0` after Phase 3, because she runs Render and holds the secrets. Aditya approves the tag in the `release.yml` environment, so each tag has two people's sign-off.
 9. **Naming:** `feature/p<phase>-<slug>` as in the branch plan. The owner is in `CODEOWNERS` and the commit author, so no person prefix is needed.
 
 ## 3. Mechanisms that remove the shared-file conflicts
@@ -65,7 +65,7 @@ Mrunmayee's Gate 0 PR adds every platform endpoint as a **stub that returns its 
 - The frontend always runs against the real API shape through `make up`, so mock drift is not a risk.
 - MSW mocks are used only in unit tests.
 - Replacing a stub with the real implementation is a normal PR for Mrunmayee: same shape, the example becomes a recorded fixture, contract tests prove it.
-- A CI check counts stubs in each tag's build; `v0.1.0` must have zero stubs on the Phase 1 routes.
+- A CI check counts stubs in each tag's build; `v1.0.0` must have zero stubs.
 
 ### 3.5 Where the product slice meets the engine
 
@@ -90,17 +90,17 @@ Each stage ends with a merge point on `develop`. Stages inside a phase run in pa
 | 1.2 Foundations (parallel) | `feature/p1-web-foundation`: scaffold, MSW for tests, `copy/` | `feature/p1-foundation`: package layout, models, `.brd_lock` and checks, Alembic `0001_initial`, OpenAPI v0 with contract stubs | `make lint && make test && make brd-check` on both; stubs visible in `make up` |
 | 1.3 Inputs for the engine (parallel) | `feature/p1-rules-cases` tranches 1 to 3 (ELIG-01 to 03) and `copy_check.py`; `feature/p1-closet` (closet module, `repository.py` interface, Closet and ItemNew screens) | `feature/p1-weather-rules` part 1: geocoding, `load-cities`, forecast client, cache, fallback, fixtures | Cases tranche 1 merged before she starts the engine (H1); closet interface merged (H2) |
 | 1.4 Engine and Today (parallel) | `feature/p1-rules-cases` remaining tranches, edge cases; `feature/p1-today-ui` against the real stubs | `feature/p1-weather-rules` part 2: rules engine against his cases, then composition and pre-score; `feature/p1-today-api` replaces the stubs | 100% rules cases (`make eval-smoke`); Today works end to end on `make up` (H3). **Integration walkthrough at 375 px, both present** |
-| 1.5 Deploy (pairing) | `feature/p1-login-ui`; `staging.yml`, `release.yml`, Dockerfile adjustments | `feature/p1-auth-deploy`: auth, health endpoints, Render services and secrets | Staging synthetic check green; tag `v0.1.0` |
-| 1.6 Adoption gate (about two weeks) | Run the 30-item test with the user (H4); meanwhile author Phase 3 corpora and Phase 2 seed content (data only, nothing user-visible) | Watch logs and health; rehearse a release and rollback on staging; draft the runbook | Gate: 30 items logged. If not, stop and revisit (`build-plan.md` 1.9) |
+| 1.5 Local close | Phase 1 walkthrough on `make up` at 375 px | Review | Phase 1 merged to `develop`; nothing deployed. Deploy moved to the Final stage (OQ-03, 2026-12-22) |
+| 1.6 Carry on | Author Phase 2 seed content and Phase 3 corpora early (data only) | Start `p2-retention` early if free | The 30-item gate now runs after the single release (Final stage) |
 
 ### Phase 2: comfort profile and feedback
 
 | Stage | Aditya | Mrunmayee | Merge point and check |
 |---|---|---|---|
-| 2.0 Entry | Confirm OQ-10, 11, 14, 18 | Review their effect on pre-score and the retention job | Gate passed, OQ decided |
+| 2.0 Entry | Confirm OQ-10, 11, 14, 18 | Review their effect on pre-score and the retention job | Phase 1 merged, OQ decided |
 | 2.1 Parallel | `feature/p2-comfort-feedback` (full stack): setup, offset history, feedback prompt, updates | `feature/p2-retention`: sweep job and tests | `make test && make eval-smoke && make brd-check` |
 | 2.2 Parallel | `feature/p2-style-seed`: gallery, selection, initial weights, profile interface (H5) | `feature/p2-prescore-admin`: style term using the interface, admin aggregate endpoint | Reference-closet check: a profile change moves the top outfit the right way |
-| 2.3 Close | `feature/p2-style-metrics`: Metrics endpoint and page | Release rehearsal, then tag `v0.2.0` after both approve | `make copy-check`; production smoke check |
+| 2.3 Close | `feature/p2-style-metrics`: Metrics endpoint and page | Review | `make copy-check`; Phase 2 merged to `develop`, no tag |
 
 ### Phase 3: photos, ranking, gaps
 
@@ -110,7 +110,14 @@ Each stage ends with a merge point on `develop`. Stages inside a phase run in pa
 | 3.1 Ranking foundation | `feature/p3-ranking-corpus`: 40+ bad and 20+ good rankings (H6) | `feature/p3-ranking` part 1: `ModelClient`, fake, budget, breaker, ADR 0002 | Corpus merged before the validators and prompt |
 | 3.2 Ranking and photos (parallel) | `feature/p3-gaps` (full stack); photo labels for `eval-tags` | `feature/p3-ranking` part 2: validators, fallback, prompt, `make eval`; then `feature/p3-photos-api` | No seeded bad ranking accepted; eval within budget |
 | 3.3 Photo UI | `feature/p3-photos-ui`: `ItemPhoto`, `TagConfirm` (H7) | Finish `eval-tags`, EXIF tests | Contract tests with real stack |
-| 3.4 Hardening | `feature/p3-hardening-content`: injection fixtures, README | `feature/p3-hardening`: injection tests, runbook, smoke checks | Full definition of done (`spec.md` section 22); tag `v0.3.0` |
+| 3.4 Hardening | `feature/p3-hardening-content`: injection fixtures, README | `feature/p3-hardening`: injection tests, runbook, smoke checks | Full definition of done (`spec.md` section 22) except items that need production; no tag yet |
+
+### Final stage: release (one release, OQ-03 decided 2026-12-22)
+
+| Stage | Aditya | Mrunmayee | Merge point and check |
+|---|---|---|---|
+| F.1 Deploy (pairing) | `feature/p1-login-ui`; `staging.yml`, `release.yml`, Dockerfile adjustments | `feature/p1-auth-deploy`: auth, health endpoints, Render services and secrets, staging then production | Staging synthetic check green; both approve; tag `v1.0.0`; production smoke check |
+| F.2 Adoption test (about two weeks) | Run the 30-item test with the user (H4) | Watch logs and health; rehearse a rollback; finish the runbook | Gate: 30 items logged. If not, stop and revisit (`build-plan.md` 1.9); changes ship as later releases |
 
 ## 5. Weekly rhythm
 

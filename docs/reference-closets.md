@@ -45,7 +45,7 @@ Recorded Open-Meteo responses (or hand-built responses in the same schema) at `e
 | W11 Missing rain data | 14 to 18 | `null` hours | 10 | 3 | Fail-safe: ELIG-02 applies (OQ-16) |
 | W12 Provider down | none | none | none | none | Last-success fallback with timestamp |
 
-Window for every scenario: `today` (08:00 to 20:00) in the scenario's time zone.
+Window for every scenario: `morning`, `afternoon` and `evening` selected together (06:00 to 19:00) in the scenario's time zone. [Changed 2026-12-22 from `today` 08:00 to 20:00 (OQ-26); expected results for each W scenario and persona must be re-derived against the new hours before they are used as test data.]
 
 ## 3. Ground-truth formats
 
