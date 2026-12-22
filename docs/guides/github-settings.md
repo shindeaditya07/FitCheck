@@ -18,8 +18,8 @@ Confidence tags: **[Certain]** = checked today (repo via the GitHub API, or a do
 
 | # | Do now (Aditya) | Detail |
 |---|---|---|
-| 1 | Invite Mrunmayee as **Write** | Section 2. Needs her GitHub username (not in any project file). Then set required approvals to **1** (section 4) |
-| 2 | **Split the ruleset** | The live `protect-main-develop` covers both branches and allows **squash only**. `main` must allow **merge commit only** (section 4), or the final `develop` to `main` PR will squash and the branches drift. Convert as described in section 4 |
+| 1 | ~~Invite Mrunmayee~~ Done: she is a collaborator (`mrunmayee0303`, confirmed by Aditya 2026-12-23; her PR 8 is merged). Set required approvals to **1** on `protect-develop` (section 4) |
+| 2 | **Remove `main` from `protect-develop`** | Split into `protect-develop` and `protect-main` is done, but `protect-develop` still targets `main` too (squash only against `protect-main`'s merge only, so `main` has no allowed merge method). Remove `main` from its targets. Also tick conversation resolution on `protect-main` |
 | 3 | Check or create the two environments | Sections 8 and 9. Empty is fine. `production` required reviewer is you, with Prevent self-review on |
 | 4 | Skeleton PR adds `CODEOWNERS` and `ci.yml` | Section 10. After `CODEOWNERS` merges, tick **Require review from Code Owners** |
 | 5 | Required status checks | Section 11, only after `ci.yml` has run once on a PR |
@@ -74,8 +74,8 @@ The remaining "now" steps take about 15 minutes.
 ## 2. Invite Mrunmayee (now)
 
 **Settings** → **Collaborators** → **Add people** → her GitHub username → role **Write**. [Certain] Not Admin: she doesn't need to change repo settings, and Admin would let her bypass the rules in section 4 (the bypass list is empty, but admins can edit rulesets).
-[Guessing] Her GitHub username isn't in any project file. Ask her; don't guess it.
-After she accepts, set **Required approvals** to **1** in both rulesets (section 4).
+Her GitHub username is `mrunmayee0303` (author of PR 8). She is already a collaborator.
+Set **Required approvals** to **1** in both rulesets (section 4).
 
 ---
 
