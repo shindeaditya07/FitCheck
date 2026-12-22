@@ -1,77 +1,73 @@
 # FitCheck: GitHub settings for `shindeaditya07/FitCheck`
 
 Repo: <https://github.com/shindeaditya07/FitCheck>
-Written 2026-12-17. Derived from `docs/branching-and-environments.md` (section numbers below are from that file), `docs/build-plan.md` (CI/CD Pipeline Detail), `docs/plans/split-overview.md` and `docs/plans/branching-and-build-sequence.md`. Authority order if files disagree: BRD PDF > `spec.md` > `data-contract.md` > `AGENTS.md` > the rest.
+Written 2026-12-17; status and timing updated 2026-12-22 after PR 9 (one release deployed at the end, OQ-03; one `v1.0.0` tag). Derived from `docs/branching-and-environments.md` (section numbers below are from that file), `docs/build-plan.md` (CI/CD Pipeline Detail), `docs/plans/split-overview.md` and `docs/plans/branching-and-build-sequence.md`. Authority order if files disagree: BRD PDF > `spec.md` > `data-contract.md` > `AGENTS.md` > the rest.
 Owner of this guide: **Aditya** (repo settings are his lane). Related: [llm-keys-setup.md](llm-keys-setup.md), [render-setup.md](render-setup.md).
 
 Confidence tags: **[Certain]** = checked today (repo via the GitHub API, or a doc in this repo). **[Likely]** = strong inference. **[Guessing]** = check before relying on it.
 
 ---
 
-## Where things stand (checked against the repo 2026-12-17)
+## Status and to-do (checked against the repo 2026-12-22)
 
-**Done:** PRs 3, 4 and 5 merged. `develop` exists and is the default. Rebase merging off, auto-delete head branches on, wiki off. Rulesets `protect-main-develop` and `protect-release-tags` exist and are active. Environments were created (I can't read them through the API, so I haven't verified them).
+**Done [Certain, read through the API]:** `develop` exists and is the default; the leftover branches are gone (only `main` and `develop`); rebase merging off, auto-delete head branches on, wiki off; secret scanning and push protection on. The old lockout problems are fixed: the ruleset has **no required status checks**, **0 required approvals**, thread resolution required and no bypass. `protect-release-tags` is active (deletion, update and force-push blocked).
 
-**Fix these now. They will lock you out:**
-1. **`protect-main-develop` (to become `protect-develop` and `protect-main`, section 4) requires six status checks** (`lint-backend`, `lint-frontend`, `secret-scan`, `brd-check`, `copy-check`, `container-build`), but there is no `.github/workflows/` yet. A required check that never runs never passes, so **no PR can merge into `develop` or `main`, including the PR that adds `ci.yml`**. Edit the ruleset and untick **Require status checks to pass** (keep the list written down from section 11). Tick it again after `ci.yml` has run once.
-2. **"Require branches to be up to date before merging" is on** (`strict`). Untick it; the guide says to leave it off.
-3. **Required approvals is 1 and you are the only collaborator.** You can't approve your own PR, so you are blocked here too. Set it to **0** until Mrunmayee joins, then back to **1**.
-4. **Require conversation resolution before merging** is off; tick it.
+**Not verifiable through the API (the proxy blocks these paths), so look in the UI:** that Mrunmayee is a collaborator, that the `staging` and `production` environments exist and are configured as in sections 8 and 9, and any secrets.
 
-**Still to do:** invite Mrunmayee (section 2); `CODEOWNERS` and `ci.yml` in the setup PR; required checks after CI runs; secrets during the Render pairing session; leftover branches (`claude/project-thread-nkej9m`, `claude/project-thread-uz11rb`, `feature/fitcheck-docs`, `feature/p1-setup-guides`) can be deleted from the Branches page now that their PRs are closed.
+**Release model (OQ-03, decided 2026-12-22):** everything is built and run locally through Phases 1 to 3, then deployed once as `v1.0.0`. So nothing in GitHub needs deploy hooks, secrets or `staging.yml`/`release.yml` until the **final release stage**.
 
-The original "do this now" list is replaced by the above. Sections 1 to 14 below keep the reasoning and exact click paths.
+| # | Do now (Aditya) | Detail |
+|---|---|---|
+| 1 | Invite Mrunmayee as **Write** | Section 2. Needs her GitHub username (not in any project file). Then set required approvals to **1** (section 4) |
+| 2 | **Split the ruleset** | The live `protect-main-develop` covers both branches and allows **squash only**. `main` must allow **merge commit only** (section 4), or the final `develop` to `main` PR will squash and the branches drift. Convert as described in section 4 |
+| 3 | Check or create the two environments | Sections 8 and 9. Empty is fine. `production` required reviewer is you, with Prevent self-review on |
+| 4 | Skeleton PR adds `CODEOWNERS` and `ci.yml` | Section 10. After `CODEOWNERS` merges, tick **Require review from Code Owners** |
+| 5 | Required status checks | Section 11, only after `ci.yml` has run once on a PR |
+
+| Later (final release stage, after Phase 3) | Detail |
+|---|---|
+| Deploy hooks and URL variables | Section 12; names must match the workflows and [render-setup.md](render-setup.md) Part 2.6 and Part 4 |
+| `staging.yml`, `release.yml`, `v1.0.0` tag | Written by Aditya in the final stage (`docs/plans/branching-and-build-sequence.md`, F.1) |
+
+**Kept in sync with [render-setup.md](render-setup.md):** same secret and variable names (`RENDER_STAGING_API_DEPLOY_HOOK`, `STAGING_API_URL`, `RENDER_PRODUCTION_API_DEPLOY_HOOK`, `PRODUCTION_API_URL`), same environments (`staging` from `develop`, `production` from a `v*` tag with your approval), same single tag `v1.0.0`, same merge rule (squash into `develop`, merge commit into `main`).
+
+Sections 1 to 14 below keep the reasoning and exact click paths. Where a section says "now" and conflicts with the table above, the table wins.
 
 ---
 
 ## Read this first
 
 - **[Certain] The repo is public.** Keep it public. On GitHub Free a private repo gets no environment secrets, no required reviewers and no enforced branch protection. Nothing secret lives in the repo anyway (AGENTS.md: keys server-side only, the user's real data exists only in production).
-- **[Certain] Current state (API check today):**
-  - Branches: `main` plus two `claude/project-thread-*` branches and `feature/fitcheck-docs` (its PR #2 was closed unmerged). **There is no `develop` yet.**
-  - Open PRs: **#3** (work split and plans) and **#4** (Mrunmayee's setup guide), both targeting `main`.
-  - No rulesets, no branch protection. Default branch `main`. Merge commit, squash **and rebase** all allowed. Auto-delete head branches **off**. Wikis **on**. Secret scanning and push protection already **enabled**; Dependabot security updates off.
-  - The repo holds only docs and `.claude/settings.json`: **no `.github/workflows/`, no code, no `CODEOWNERS`.** So there are no CI checks to require yet.
+- **[Certain] Current state:** see "Status and to-do" above.
 - **[Certain] Two people, so the reference project's "0 approvals" rule does not apply.** `docs/plans/split-overview.md` section 7 says every PR has the other person as reviewer, and the setup PR asks for "one approval, CI green, no force-push". GitHub does not let you approve your own PR, which is fine here: Aditya's PRs are approved by Mrunmayee and hers by Aditya. This needs Mrunmayee added as a **collaborator with Write access** (section 2).
-- **[Certain] There are four environments, not two** (branching doc section 3): Local, CI, Staging (`develop` merges), Production (`v*` tag with approval). Both `staging` and `production` get a GitHub environment (sections 8 and 9).
+- **[Certain] There are four environments, not two** (branching doc section 3): Local, CI, Staging (`develop` merges), Production (`v*` tag with approval). Both `staging` and `production` get a GitHub environment (sections 8 and 9). They stay unused until the final release stage (one release, OQ-03).
 - **Names below are proposals** for workflows that don't exist yet. The build plan lists CI job names but not the secret names; Aditya writes the workflows, so use these names there, or update this guide in the same PR.
 - **Real keys never go in GitHub** except Render deploy hooks (section 12).
 
 | # | Section | When |
 |---|---|---|
-| 1 | Merge the open docs PRs, then create `develop` and make it default | Now |
+| 1 | `develop` as default, old branches | Done |
 | 2 | Invite Mrunmayee as collaborator | Now |
-| 3 | General settings (merge buttons, auto-delete, wiki) | Now |
-| 4 | Branch ruleset for `main` and `develop` | Now |
-| 5 | Tag ruleset for `v*` | Now |
-| 6 | Actions settings | Now |
-| 7 | Security settings | Now (mostly done) |
-| 8 | `staging` environment | Now (empty) |
-| 9 | `production` environment | Now (empty) |
-| 10 | `CODEOWNERS` | With the setup PR |
+| 3 | General settings (merge buttons, auto-delete, wiki) | Done |
+| 4 | Branch rulesets: split into `protect-develop` and `protect-main`; approvals to 1 once she joins | Now |
+| 5 | Tag ruleset for `v*` | Done |
+| 6 | Actions settings | Now (check) |
+| 7 | Security settings | Done (mostly) |
+| 8 | `staging` environment | Now (check or create, empty) |
+| 9 | `production` environment | Now (check or create, empty) |
+| 10 | `CODEOWNERS` | With the skeleton PR |
 | 11 | Required status checks | After each CI job has run once |
-| 12 | Secrets and variables | During the Render guide |
+| 12 | Secrets and variables | Final release stage, during the Render pairing session |
 | 13 | Things you do **not** create in GitHub | Read once |
 | 14 | Clean-up and failure emails | Any time |
 
-About 25 minutes for the "now" steps.
+The remaining "now" steps take about 15 minutes.
 
 ---
 
-## 1. `develop`: create it, make it the default (now)
+## 1. `develop`: done
 
-### 1a. Order matters
-1. Review and merge **PR #3** (plans) and **PR #4** (setup guide) into `main`. They target `main` because `develop` doesn't exist yet. Use **Squash and merge**; it doesn't matter here because `develop` doesn't exist yet to diverge from.
-2. **Then** create `develop` from `main`: **Code** tab → branch dropdown → type `develop` → **Create branch: develop from main**.
-3. Make it the default: **Settings** → **General** → **Default branch** → ⇄ → `develop` → **Update** → **I understand, update the default branch**.
-
-[Certain] `release.yml` (tags) and `staging.yml` (pushes to `develop`) triggers don't depend on the default branch.
-[Likely] Making `develop` the default means new PRs target it unless you choose otherwise, which prevents a feature PR landing straight on `main`.
-
-### 1b. Old branches
-`feature/fitcheck-docs` (PR #2) and the old `claude/project-thread-*` branches are leftovers. **Do not delete anything without checking** that PR #3 and #4 are merged first; then delete from the **Branches** page (trash icon), or ask Claude.
-
-Feature branches (`feature/p1-foundation` etc., branching doc section 2): cut each from `develop`, never from the other person's unmerged branch (`docs/plans/branching-and-build-sequence.md` rule 1).
+`develop` exists and is the default branch; PRs 3 to 9 are merged and the leftover branches are deleted (checked 2026-12-22). Cut feature branches from `develop`, never from the other person's unmerged branch (`docs/plans/branching-and-build-sequence.md` rule 1).
 
 ---
 
@@ -79,6 +75,7 @@ Feature branches (`feature/p1-foundation` etc., branching doc section 2): cut ea
 
 **Settings** → **Collaborators** → **Add people** → her GitHub username → role **Write**. [Certain] Not Admin: she doesn't need to change repo settings, and Admin would let her bypass the rules in section 4 (the bypass list is empty, but admins can edit rulesets).
 [Guessing] Her GitHub username isn't in any project file. Ask her; don't guess it.
+After she accepts, set **Required approvals** to **1** in both rulesets (section 4).
 
 ---
 
@@ -136,6 +133,8 @@ Common settings for both:
    - **Block force pushes**: tick. Branching doc section 1: "Never force-push `develop` or `main`."
 3. **Create**.
 
+**Live state (2026-12-22):** one ruleset, `protect-main-develop`, targets both branches and allows **squash only**; approvals 0; no required checks. It still has to be split, otherwise `develop` to `main` can only be squashed.
+
 **Converting the existing ruleset:** edit `protect-main-develop`, remove `main` from its targets, rename it `protect-develop`, set allowed methods to squash only; then create `protect-main` as above (or duplicate it, change the target to `main`, and allow merge only).
 
 Check: **Rules** → **Rulesets** shows both as *Active*. Open a test PR into `develop`: only **Squash and merge** should appear. Open a `develop` → `main` PR: only **Create a merge commit**. Don't also add old-style rules under **Settings** → **Branches**.
@@ -152,10 +151,10 @@ Check: **Rules** → **Rulesets** shows both as *Active*. Open a test PR into `d
 
 1. Name `protect-release-tags`. Enforcement **Active**. Bypass list empty.
 2. **Target tags** → **Include by pattern** → `v*`.
-3. Tick **Restrict updates**, **Restrict deletions**, **Block force pushes**. Leave **Restrict creations** unticked (a release means creating a tag; Mrunmayee does this at each phase end, `branching-and-build-sequence.md` rule 8).
+3. Tick **Restrict updates**, **Restrict deletions**, **Block force pushes**. Leave **Restrict creations** unticked (a release means creating a tag; Mrunmayee creates the single `v1.0.0` tag after Phase 3, then `v1.x.0` for later releases; `branching-and-build-sequence.md` rule 8).
 4. **Create**.
 
-A pushed `v0.1.0` can then never be moved or deleted. A bad release gets `v0.1.1`. Branching doc section 5: rollback is "redeploy the previous tag", which only works if tags are immutable.
+A pushed `v1.0.0` can then never be moved or deleted. A bad release gets `v1.0.1`. Branching doc section 5: rollback is "redeploy the previous tag", which only works if tags are immutable.
 
 ---
 
@@ -186,7 +185,7 @@ A pushed `v0.1.0` can then never be moved or deleted. A bad release gets `v0.1.1
 
 ---
 
-## 8. Create the `staging` environment (now, empty)
+## 8. Create the `staging` environment (now, empty; used only at the final release stage)
 
 **Settings** → **Environments** → **New environment**.
 1. Name `staging` → **Configure environment**.
@@ -194,7 +193,7 @@ A pushed `v0.1.0` can then never be moved or deleted. A bad release gets `v0.1.1
 3. No required reviewers (staging deploys on every merge to `develop`, branching doc section 5 step 2).
 4. **Save protection rules**. Leave secrets empty for now.
 
-## 9. Create the `production` environment (now, empty)
+## 9. Create the `production` environment (now, empty; used only at the final release stage)
 
 1. **New environment** → name `production` → **Configure environment**.
 2. **Required reviewers** → tick → add **Aditya** (`shindeaditya07`). [Certain] This is `branching-and-build-sequence.md` rule 8: Mrunmayee merges and tags, **Aditya approves the deploy**, so each tag has two sign-offs. A person who triggered the workflow can't approve their own deployment only if you also tick **Prevent self-review**; [Likely] tick it, because Mrunmayee will be the one pushing tags.
@@ -243,7 +242,9 @@ Steps:
 
 ---
 
-## 12. Secrets and variables (during the Render guide)
+## 12. Secrets and variables (final release stage, during the Render pairing session)
+
+Nothing here is needed until `staging.yml` and `release.yml` exist, after Phase 3 (one release, OQ-03). Names must match [render-setup.md](render-setup.md) Part 2.6 and Part 4.
 
 Environment-level, in **Settings** → **Environments** → `staging` / `production` → **Add environment secret** / **variable**.
 

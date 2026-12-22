@@ -1,26 +1,27 @@
 # FitCheck: Render setup (staging first, then production)
 
 Repo: <https://github.com/shindeaditya07/FitCheck>
-Written 2026-12-17. Sources: `docs/branching-and-environments.md` (sections 3, 4, 5), `docs/build-plan.md` (1.8, Deployment Architecture, CI/CD Pipeline Detail), `AGENTS.md`, `docs/integration-contracts.md`, `docs/plans/split-overview.md`, and Render's free-tier page (fetched today). Do [github-settings.md](github-settings.md) first.
+Written 2026-12-17; updated 2026-12-22 for the one-release model (OQ-03, PR 9): nothing is deployed until after Phase 3, then a single `v1.0.0` release. Sources: `docs/branching-and-environments.md` (sections 3, 4, 5), `docs/build-plan.md` (1.8, Deployment Architecture, CI/CD Pipeline Detail), `AGENTS.md`, `docs/integration-contracts.md`, `docs/plans/split-overview.md`, and Render's free-tier page (fetched today). Do [github-settings.md](github-settings.md) first.
 Owner of this guide: **Mrunmayee**. Production and staging run on **her** Render account; Aditya writes the Dockerfiles and workflows and pairs on the first deploy.
 
 Confidence tags: **[Certain]** = a project doc, or Render's page fetched today. **[Likely]** = strong inference. **[Guessing]** = check before relying on it.
 
 ---
 
-## Where the repo stands (2026-12-17)
+## Where the repo stands (2026-12-22)
 
-- `develop` exists and is the default branch. `main` and `develop` are protected by `protect-main-develop`; tags `v*` by `protect-release-tags`. The `staging` and `production` GitHub environments were created (not verified through the API).
-- **There is still no Dockerfile, no `.github/workflows/` and no code.** The only things in the repo are docs (`docs/guides/`, `docs/plans/`, the doc set) and `AGENTS.md`. Nothing deployable exists, so **Part 1 is still the only part you can do**, and you can't start Part 2 until Aditya's setup PR (Dockerfiles, `ci.yml`, `staging.yml`) and the 1.8 deploy work land.
-- **Before you can touch the repo:** Mrunmayee must be a collaborator with Write access (github-settings.md section 2). Aditya hasn't invited anyone yet; [Guessing] her GitHub username isn't recorded anywhere.
-- **Heads-up for the setup PR:** until the ruleset's required status checks are relaxed (github-settings.md "Where things stand"), no PR can merge, including the one that adds `ci.yml`. Aditya fixes that first.
-- Your order of work: (1) accept the collaborator invite, (2) Part 1, (3) read `docs/plans/plan-mrunmayee.md` for what 1.8 expects of you, (4) pair with Aditya for Parts 2 and 3 once his workflows exist.
+- `develop` is the default branch. Rulesets `protect-main-develop` and `protect-release-tags` are active; the old "no PR can merge" lockout is fixed (no required status checks, 0 approvals). The `staging` and `production` GitHub environments should exist; not verifiable through the API, see [github-settings.md](github-settings.md) "Status and to-do".
+- Merged on `develop`: docs, plans, guides, the uv project layout and the BRD lock check (PR 8). **Still no Dockerfile, no `.github/workflows/` and no deployable app.** Aditya's skeleton PR (compose, Dockerfiles, Makefile, `ci.yml`) comes next.
+- **Release model (OQ-03, decided 2026-12-22): one release.** Phases 1 to 3 run locally with `make up`; nothing is deployed until after Phase 3. The first deploy (1.8, `feature/p1-auth-deploy`) is the **final stage**, tagged `v1.0.0`; the 30-item test runs on it.
+- **What you can do now:** accept the collaborator invite (github-settings.md section 2) and Part 1 (account). Parts 2 to 4 wait for the final stage.
+- **Staging database (resolved by this guide, not by a new decision):** staging uses Render's **free** Postgres (one free per workspace) and production uses a **paid** one, so two environments are possible. Create the staging database only at the final stage, because the free one expires 30 days after creation.
+- Your order of work: (1) accept the invite, (2) Part 1, (3) read `docs/plans/plan-mrunmayee.md` for what 1.8 expects of you, (4) at the final stage, pair with Aditya for Parts 2 to 4.
 
 ---
 
 ## Read this first
 
-- **[Certain] You can do almost nothing on Render today.** The repo has docs only: no Dockerfile, no `staging.yml`, no image, no API. Part 1 (account) is all that's possible now. Everything else waits for deliverable 1.8 (`feature/p1-auth-deploy`), which is also when `/healthz` and `/readyz` exist. Phase 1 builds run locally first.
+- **[Certain] You can do almost nothing on Render until after Phase 3.** Part 1 (account) is all that's possible now. Everything else waits for deliverable 1.8 (`feature/p1-auth-deploy`), the final stage of the one-release plan, which is also when `/healthz` and `/readyz` are deployed. Phases 1 to 3 run locally.
 - **[Certain] The free tier will lose the user's data.** Render's free Postgres has 1 GB, one per workspace, **expires 30 days after creation**, gets a 14-day grace period and is then deleted, with **no backups**. Free web services sleep after 15 minutes idle (about a minute to wake), lose local files on every spin-down, redeploy or restart, and have **no persistent disk**. 750 free instance hours per workspace per month; all free web services stop when they run out.
   - **Staging** (synthetic closets only) can sit on all of that.
   - **Production holds the user's real closet, comfort answers and feedback** (branching doc section 3). It must **not** use the free Postgres, or the 30-item test (BRD risk 1, the real critical path) and the feedback that tunes comfort would vanish after 6 weeks. Budget a paid Postgres instance for production before Phase 1 ends. I haven't read Render's paid prices (the free page doesn't show them): read them on the create form or on Render's **Compute plans** and **Postgres pricing** pages and put the figure in `docs/adr/0003-hosting.md`.
@@ -32,9 +33,9 @@ Confidence tags: **[Certain]** = a project doc, or Render's page fetched today. 
 | Part | What | When | Cost |
 |---|---|---|---|
 | 1 | Account | Now | Free |
-| 2 | Staging API service, deploy hook, GitHub wiring | When 1.8's first image has built | Free (sleeps) |
-| 3 | Staging Postgres | When the API needs a database (1.3 onwards) | Free for 30 days |
-| 4 | Production API, Postgres and static frontend | Before the 30-item test | **Paid Postgres** |
+| 2 | Staging API service, deploy hook, GitHub wiring | Final stage, once 1.8's first image has built | Free (sleeps) |
+| 3 | Staging Postgres | Final stage, when the hosted API first needs a database | Free for 30 days |
+| 4 | Production API, Postgres and static frontend | After staging checks pass, before the 30-item test | **Paid Postgres** |
 | 5 | Variables and services that arrive later (photo bucket, model key) | By phase | n/a |
 | 6 | Uptime monitor (optional) | After 1.8 | Free plan |
 
@@ -127,7 +128,7 @@ Render only gives `fitcheck-api-staging.onrender.com` if the name is free; other
 
 ## Part 3. Staging Postgres
 
-Create this **when the hosted API needs a database**, not before: the free one expires 30 days after creation. **Set a calendar reminder for day 25** and write the date in `docs/runbook.md`. Keep a scratch file for the two URLs; delete it afterwards. Never paste a URL or password into chat.
+Create this **at the final stage, when the hosted API needs a database**, not before: the free one expires 30 days after creation. **Set a calendar reminder for day 25** and write the date in `docs/runbook.md`. Keep a scratch file for the two URLs; delete it afterwards. Never paste a URL or password into chat.
 
 1. **+ New** → **Postgres**. **Name** `fitcheck-staging-db`, **Database** `fitcheck`, **User** `fitcheck`. **Region**: same as the API. **Version**: newest offered. **Instance Type**: **Free**. **Create Database**; wait for **Available**.
 2. Open it → **Connect**: **Internal** tab (used by the API on Render) and **External** tab (used from your laptop). [Likely] The app uses SQLAlchemy 2 async, so each URL starts `postgresql+asyncpg://`; **confirm the driver prefix against `.env.example`** (AGENTS.md: SQLAlchemy 2, Alembic).
@@ -166,7 +167,7 @@ Production differs from staging in these ways; everything else repeats Parts 2 t
 | Setting | Production |
 |---|---|
 | Services | `fitcheck-api-production`, `fitcheck-web-production` (static), `fitcheck-db-production` |
-| Image | The tagged image (`v0.1.0` etc.), deployed by `release.yml` after Aditya approves in the GitHub `production` environment |
+| Image | The tagged image (`v1.0.0`, later `v1.x.0`), deployed by `release.yml` after Aditya approves in the GitHub `production` environment |
 | `ENVIRONMENT` | `production` |
 | `SECRET_KEY` | A **different** generated value |
 | `USER_EMAIL`, `USER_PASSWORD_HASH` | The **real user's**, set by Mrunmayee only; Aditya never needs the hash value |
@@ -178,7 +179,7 @@ Production differs from staging in these ways; everything else repeats Parts 2 t
 2. [Certain] Build plan: the production smoke check is `/readyz` 200 plus a forecast for a fixed test city. It never calls a route that reads the user's data.
 3. [Certain] **The user's data never copies to staging or local, and never goes into an eval fixture** (branching doc section 3; NFR-01). To debug a production problem, use aggregate metrics, content-free logs and a synthetic closet on staging.
 4. Tell the user plainly who operates the storage (OQ-02, C10): Mrunmayee holds the Render account and can technically read the database. Record it in `docs/open-questions.md` OQ-02.
-5. **Releases and rollback** (branching doc section 5): Mrunmayee merges `develop` into `main` with a merge commit, tags `v0.<phase>.0`, Aditya approves the deploy, the smoke check runs. Rollback is redeploying the previous tag. Practise a rollback on staging before the first production tag.
+5. **Releases and rollback** (branching doc section 5): Mrunmayee merges `develop` into `main` with a merge commit, tags `v1.0.0` (one release; later refinements `v1.x.0`), Aditya approves the deploy, the smoke check runs. Rollback is redeploying the previous tag. Practise a rollback on staging before the first production tag.
 
 ---
 

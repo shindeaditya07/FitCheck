@@ -23,8 +23,8 @@ Confidence tags: **[Certain]** = stated in a project doc or checked today. **[Li
 | Phase | Aditya (product slice, repo setup) | Mrunmayee (platform, Render, key) |
 |---|---|---|
 | Now | GitHub settings, local tools (section 5). No key | Render account (render-setup.md part 1). No key |
-| 1.1 to 1.8 | Local stack with the fake client | Render staging and production, **no model key** (`MODEL_PROVIDER` = the fake client) |
-| 2.x | Same | Same |
+| 1.1 to 3.x (local) | Local stack with the fake client | **Nothing deployed yet** (one release, OQ-03) |
+| Final stage (1.8, after Phase 3) | Same | Render staging and production, `MODEL_PROVIDER` set to match the Phase 3 decision |
 | 3.1 | Review only | Create the provider key, ADR 0002, set `MODEL_API_KEY` and budget on Render and locally |
 | 3.3 `make eval` | Authors the datasets | Runs the live eval with `MAX_COST_INR` set |
 | 3.5 `make eval-tags` | Authors the labelled photo set | Runs it |
@@ -185,7 +185,7 @@ make up
 
 | Phase | You need |
 |---|---|
-| Now | Finish GitHub settings (Aditya: fix the ruleset lockout in github-settings.md), join the repo and create a Render account (Mrunmayee). No key |
-| 1.1 to 1.7 | Local tools (5a to 5e). No key |
-| 1.8 | Render staging and production, Postgres plan decision (render-setup.md). No model key |
+| Now | Finish GitHub settings (Aditya: see github-settings.md "Status and to-do"), join the repo and create a Render account (Mrunmayee). No key |
+| 1.1 to 3.x | Local tools (5a to 5e). No key |
+| Final stage (1.8, after Phase 3) | Render staging and production, Postgres plan decision (render-setup.md). No model key |
 | 3 entry | OQ-01, OQ-02 and OQ-12 answered, ADR 0002, provider key, INR prices, budget |
