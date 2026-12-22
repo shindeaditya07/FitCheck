@@ -1,0 +1,47 @@
+# Ownership map from docs/plans/split-overview.md section 3. The last matching pattern wins.
+# Aditya: @shindeaditya07. Mrunmayee: @mrunmayee0303.
+
+# Engine and platform: Mrunmayee
+/services/api/rules/                @mrunmayee0303
+/services/api/compose/              @mrunmayee0303
+/services/api/ranking/              @mrunmayee0303
+/services/api/integrations/         @mrunmayee0303
+/services/api/storage/              @mrunmayee0303
+/services/api/auth/                 @mrunmayee0303
+/services/api/main.py               @mrunmayee0303
+/services/api/settings.py           @mrunmayee0303
+/services/api/prompts/              @mrunmayee0303
+/alembic/                           @mrunmayee0303
+/docs/adr/                          @mrunmayee0303
+/docs/runbook.md                    @mrunmayee0303
+/scripts/check_brd_sha.py           @mrunmayee0303
+/scripts/check_req_ids.py           @mrunmayee0303
+/scripts/load_cities.py             @mrunmayee0303
+/scripts/user_hash.py               @mrunmayee0303
+/evals/runner.py                    @mrunmayee0303
+/evals/results/                     @mrunmayee0303
+
+# Product slice and repo setup: Aditya
+/apps/web/                          @shindeaditya07
+/services/api/closet/               @shindeaditya07
+/services/api/comfort/              @shindeaditya07
+/services/api/gaps/                 @shindeaditya07
+/scripts/copy_check.py              @shindeaditya07
+/evals/datasets/                    @shindeaditya07
+/docker-compose.yml                 @shindeaditya07
+/Makefile                           @shindeaditya07
+/make/                              @shindeaditya07
+/.pre-commit-config.yaml            @shindeaditya07
+/.env.example                       @shindeaditya07
+/**/Dockerfile                      @shindeaditya07
+/.github/CODEOWNERS                 @shindeaditya07
+
+# Workflows: Aditya writes them, Mrunmayee reviews every change (both own it)
+/.github/workflows/                 @shindeaditya07 @mrunmayee0303
+
+# Thresholds are BRD-owner decisions: Mrunmayee edits, Aditya approves
+/services/api/rules/rules_table.yaml @shindeaditya07
+
+# Locked: own branch, Aditya only
+/docs/FitCheck_Business_Requirements_Document.pdf @shindeaditya07
+/.brd_lock                          @shindeaditya07
