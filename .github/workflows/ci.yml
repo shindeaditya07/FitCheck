@@ -1,0 +1,70 @@
+# CI for every PR. Job names are stable on purpose: they become the required status checks
+# (docs/guides/github-settings.md section 11). Jobs for code that does not exist yet
+# (frontend, migrations, eval-smoke, copy-check, api-types) are added with the branch that brings that code.
+# No live network or model calls here (AGENTS.md).
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: make lint-backend
+
+  test-backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: make test
+
+  brd-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: make brd-check
+
+  secret-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: detect-secrets against the baseline
+        run: |
+          uvx --from detect-secrets==1.5.0 detect-secrets-hook \
+            --baseline .secrets.baseline \
+            $(git ls-files | grep -v -E '^(uv\.lock|\.secrets\.baseline)$' | grep -v -E '\.pdf$')
+
+  container-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the api image (no push)
+        run: docker build -f services/api/Dockerfile -t fitcheck-api:ci .

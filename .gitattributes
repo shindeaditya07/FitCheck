@@ -1,0 +1,8 @@
+# Keep line endings stable across Windows and Linux (shell scripts and Makefiles break with CRLF).
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.heic binary

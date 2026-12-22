@@ -1,0 +1,32 @@
+# Install once: uv run pre-commit install   (add pre-commit to dev dependencies in its own PR if you want it local)
+# eslint and prettier are added with feature/p1-web-foundation, when apps/web exists.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run mypy services scripts
+        language: system
+        pass_filenames: false
+        types: [python]
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: ^uv\.lock$
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        exclude: \.pdf$
+      - id: check-yaml
+      - id: check-added-large-files
+        args: [--maxkb=1024]

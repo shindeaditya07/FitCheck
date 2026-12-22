@@ -1,0 +1,63 @@
+# Local stack. Synthetic data only: the user's real data exists only in production (NFR-01).
+# `make up` starts db and minio. The api service has no application code yet, so it sits behind the
+# "app" profile; `make up-app` starts it once services/api/main.py exists. The web service is
+# added with feature/p1-web-foundation.
+name: fitcheck
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fitcheck}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fitcheck}
+      POSTGRES_DB: ${POSTGRES_DB:-fitcheck}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-fitcheck} -d $${POSTGRES_DB:-fitcheck}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fitcheck-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-fitcheck-local-secret}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ENVIRONMENT: local
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fitcheck}:${POSTGRES_PASSWORD:-fitcheck}@db:5432/${POSTGRES_DB:-fitcheck}
+      STORAGE_ENDPOINT: http://minio:9000
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  db-data:
+  minio-data:
