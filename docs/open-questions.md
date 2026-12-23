@@ -22,6 +22,7 @@
 | OQ-22 | Confirm PostgreSQL, an S3-compatible private bucket and Render | The BRD names only React, TypeScript and FastAPI (A10 to A12) | As stated; recorded in ADRs 0001 and 0003 | Decided (2026-12-22) |
 | OQ-23 | Accept the derived requirements DR-01 to DR-10, including account deletion (DR-09)? | They are not in the BRD but are needed to meet NFR-01 to NFR-06 (`spec.md` section 8.2) | All accepted; DR-09 can be dropped without affecting others | Decided (2026-12-22) |
 | OQ-26 | Confirm the four time windows: now (3 h), today (08 to 20), evening (18 to 24), tomorrow (08 to 20) | FR-02 says "chosen time window" without defining one (A4) | Decided (2026-12-22): changed to morning (06 to 12), afternoon (12 to 17), evening (17 to 19), night (19 to 24); the user can select several for one outfit across them; no `now` or `tomorrow` window, replaced by a date picker (today to +6 days) | Decided (2026-12-22) |
+| OQ-28 | Does ELIG-03 (minimum warmth for its slot) apply to footwear and outer layers? | The band table in `spec.md` section 9.2 gives top and bottom warmth ranges and a separate outer-layer requirement, but no footwear column; ELIG-03 says "for its slot" (found while writing `rules_cases.jsonl`) | No: ELIG-03 covers tops, bottoms and one-pieces (top limits); outer layers are covered by ELIG-06; footwear has no warmth rule | Open |
 
 ## Blocks Phase 2
 
