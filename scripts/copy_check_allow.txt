@@ -1,0 +1,2 @@
+# Allowlist for scripts/copy_check.py. One entry per line: <path> | <word> | <reason>
+# Reviewed in the PR that adds it. Empty on purpose.

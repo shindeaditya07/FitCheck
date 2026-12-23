@@ -9,5 +9,5 @@ eval-smoke: ## Rules cases, ranking validators, recorded outputs (arrives with p
 eval: ## Live ranking eval, costs real money (Phase 3)
 	@echo "SKIPPED eval: Phase 3"
 
-copy-check: ## Gendered-word scan (arrives with feature/p1-rules-cases, scripts/copy_check.py)
-	@echo "SKIPPED copy-check: scripts/copy_check.py does not exist yet"
+copy-check: ## No gendered words in UI strings, prompts, seed metadata, fixtures
+	uv run python scripts/copy_check.py
