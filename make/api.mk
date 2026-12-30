@@ -14,5 +14,6 @@ lint-backend: ## ruff check, ruff format --check, mypy
 test: ## pytest (no live model or network calls)
 	uv run pytest
 
-brd-check: ## BRD SHA-256 lock (cited IDs and tagged tests arrive with check_req_ids.py)
+brd-check: ## BRD SHA-256 lock, and every cited requirement ID exists (add --phase N once a phase is built)
 	uv run python scripts/check_brd_sha.py
+	uv run python scripts/check_req_ids.py
