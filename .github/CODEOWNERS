@@ -36,6 +36,9 @@
 /**/Dockerfile                      @shindeaditya07
 /.github/CODEOWNERS                 @shindeaditya07
 
+# API contract: Aditya owns the product half, Mrunmayee the platform half; each reviews the other's
+/openapi/                           @shindeaditya07 @mrunmayee0303
+
 # Workflows: Aditya writes them, Mrunmayee reviews every change (both own it)
 /.github/workflows/                 @shindeaditya07 @mrunmayee0303
 
