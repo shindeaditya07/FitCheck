@@ -1,0 +1,1110 @@
+# FitCheck API contract, v0 (docs/spec.md section 14, docs/data-contract.md).
+#
+# Ownership (docs/plans/split-overview.md section 3): Aditya writes the product half (profile, items,
+# photo drafts, feedback, style seed, gaps, metrics). Mrunmayee writes the platform half (auth, health,
+# locations, forecast, recommendations, admin metrics, account deletion) in her own PR, into this file.
+# The root, shared responses and the session and CSRF scheme below are a proposal she can change in
+# that PR; the product paths only depend on the names `Error`, `SessionCookie` and the shared responses.
+#
+# Rules: no field outside docs/data-contract.md. Every response has an example. Every data route is
+# filtered by the session's user_id; a row that is not the caller's answers 404, never 403, so ids
+# cannot be probed. Photos are never public or presigned. Types for apps/web are generated from this
+# file (make generate-types); never hand-edit generated types.
+openapi: 3.1.0
+info:
+  title: FitCheck API
+  version: 0.1.0
+  description: >-
+    Personal styling from the user's own closet, weather and comfort. Product half of v0: profile,
+    items, photo drafts, feedback, style seed, gaps and metrics.
+servers:
+  - url: http://localhost:8000
+    description: Local stack (make up-app)
+security:
+  - SessionCookie: []
+tags:
+  - name: profile
+  - name: items
+  - name: feedback
+  - name: style
+  - name: gaps
+  - name: metrics
+
+paths:
+  /api/v1/profile:
+    get:
+      tags: [profile]
+      operationId: getProfile
+      summary: Default city, comfort answers and the current offset
+      responses:
+        "200":
+          description: The signed-in user's profile
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Profile"}
+              example:
+                display_name: Sam
+                default_city_id: 1275339
+                comfort_answers: {shorts_from_c: 24, jacket_from_c: 18, rain_wind_tolerance: medium}
+                comfort_offset_c: -1.0
+                created_at: "2026-12-20T09:00:00Z"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    put:
+      tags: [profile]
+      operationId: putProfile
+      summary: Set the default city and comfort answers
+      description: >-
+        The comfort offset is read-only here: it is computed from the comfort answers (spec section
+        12.1) and from feedback. Changing the answers recomputes the initial offset and appends a
+        `setup` entry to the offset history.
+      security:
+        - SessionCookie: []
+          CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProfileUpdate"}
+            example:
+              display_name: Sam
+              default_city_id: 1275339
+              comfort_answers: {shorts_from_c: 24, jacket_from_c: 18, rain_wind_tolerance: medium}
+      responses:
+        "200":
+          description: The updated profile
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Profile"}
+              example:
+                display_name: Sam
+                default_city_id: 1275339
+                comfort_answers: {shorts_from_c: 24, jacket_from_c: 18, rain_wind_tolerance: medium}
+                comfort_offset_c: -1.0
+                created_at: "2026-12-20T09:00:00Z"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+
+  /api/v1/items:
+    get:
+      tags: [items]
+      operationId: listItems
+      summary: The caller's items
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema: {$ref: "#/components/schemas/Category"}
+      responses:
+        "200":
+          description: Items, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: "#/components/schemas/Item"}
+              example:
+                items:
+                  - item_id: 9b1d3f5a-7c2e-4a4b-8d6f-0e1a3c5b7d21
+                    name: Grey tee
+                    category: top
+                    subcategory: t_shirt
+                    sleeve: short
+                    length: null
+                    colors: [grey]
+                    pattern: solid
+                    warmth: 1
+                    formality: 1
+                    waterproof: false
+                    last_worn_on: null
+                    photo_key: null
+                    tag_source: manual
+                    field_sources: null
+                    created_at: "2026-12-20T09:05:00Z"
+                    updated_at: "2026-12-20T09:05:00Z"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    post:
+      tags: [items]
+      operationId: createItem
+      summary: Create an item by hand (FR-05)
+      security:
+        - SessionCookie: []
+          CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ItemCreate"}
+            examples:
+              tshirt:
+                summary: A top
+                value:
+                  name: Grey tee
+                  category: top
+                  subcategory: t_shirt
+                  sleeve: short
+                  length: null
+                  colors: [grey]
+                  pattern: solid
+                  warmth: 1
+                  formality: 1
+                  waterproof: false
+              dress:
+                summary: A one-piece replaces top plus bottom
+                value:
+                  name: null
+                  category: one_piece
+                  subcategory: dress
+                  sleeve: sleeveless
+                  length: knee
+                  colors: [navy]
+                  pattern: solid
+                  warmth: 2
+                  formality: 3
+                  waterproof: false
+      responses:
+        "201":
+          description: The created item (`tag_source` is `manual`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+              examples:
+                default: {$ref: "#/components/examples/ItemTShirt"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+
+  /api/v1/items/{item_id}:
+    parameters:
+      - {$ref: "#/components/parameters/ItemId"}
+    get:
+      tags: [items]
+      operationId: getItem
+      summary: One item
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+              examples:
+                default: {$ref: "#/components/examples/ItemTShirt"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [items]
+      operationId: updateItem
+      summary: Edit an item
+      description: >-
+        Send only the fields that change. The result must still satisfy the item rules (subcategory
+        belongs to the category; sleeve and length present exactly where required).
+      security:
+        - SessionCookie: []
+          CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ItemPatch"}
+            example: {warmth: 2, name: Grey tee (thicker)}
+      responses:
+        "200":
+          description: The updated item
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+              examples:
+                default: {$ref: "#/components/examples/ItemTShirt"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+    delete:
+      tags: [items]
+      operationId: deleteItem
+      summary: Delete an item and its photo
+      security:
+        - SessionCookie: []
+          CsrfToken: []
+      responses:
+        "204": {description: "Deleted, the photo too"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /api/v1/items/photo:
+    post:
+      tags: [items]
+      operationId: uploadItemPhoto
+      summary: Upload a photo and get a draft with suggestions (Phase 3)
+      description: >-
+        Validates type by magic bytes (JPEG, PNG, WebP, HEIC), at most 10 MB, strips EXIF, re-encodes
+        to at most 4096 px on the long side. Returns a draft that expires in 24 hours; nothing becomes
+        an item until the draft is confirmed (FR-06).
+      security:
+        - SessionCookie: []
+          CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [photo]
+              properties:
+                photo: {type: string, contentEncoding: base64, contentMediaType: application/octet-stream}
+      responses:
+        "201":
+          description: The draft
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TagDraft"}
+              example:
+                draft_id: 5d7d8a64-1d3c-4d0e-8d6e-3c0a3a1b6f10
+                photo_key: drafts/5d7d8a64-1d3c-4d0e-8d6e-3c0a3a1b6f10.jpg
+                suggestions:
+                  category: top
+                  subcategory: shirt
+                  sleeve: long
+                  length: null
+                  colors: [blue]
+                  pattern: stripe
+                  warmth: null
+                  formality: 3
+                  waterproof: null
+                model: example-vision-model
+                prompt_version: 0.1.0
+                created_at: "2027-03-01T10:00:00Z"
+                expires_at: "2027-03-02T10:00:00Z"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "413": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "503": {$ref: "#/components/responses/ServiceUnavailable"}
+
+  /api/v1/items/drafts/{draft_id}/confirm:
+    parameters:
+      - name: draft_id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [items]
+      operationId: confirmDraft
+      summary: Confirm or correct every field and create the item (FR-06)
+      description: >-
+        Every item field needs a value and a mark, `confirmed` or `corrected`. A draft never becomes
+        an item without this call. Fields left out are rejected.
+      security:
+        - SessionCookie: []
+          CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DraftConfirm"}
+            example:
+              name: Blue stripe shirt
+              category: top
+              subcategory: shirt
+              sleeve: long
+              length: null
+              colors: [blue]
+              pattern: stripe
+              warmth: 2
+              formality: 3
+              waterproof: false
+              field_sources:
+                category: confirmed
+                subcategory: confirmed
+                sleeve: confirmed
+                length: confirmed
+                colors: confirmed
+                pattern: confirmed
+                warmth: corrected
+                formality: confirmed
+                waterproof: corrected
+      responses:
+        "201":
+          description: The created item (`tag_source` is `model`)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+              examples:
+                default: {$ref: "#/components/examples/ItemFromPhoto"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "410": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+
+  /api/v1/items/{item_id}/photo:
+    parameters:
+      - {$ref: "#/components/parameters/ItemId"}
+    get:
+      tags: [items]
+      operationId: getItemPhoto
+      summary: Stream the photo after an ownership check
+      description: Never a public or long-lived URL. `Cache-Control` is `private, no-store`.
+      responses:
+        "200":
+          description: The re-encoded photo bytes
+          content:
+            image/jpeg: {schema: {type: string, contentEncoding: base64}}
+            image/png: {schema: {type: string, contentEncoding: base64}}
+            image/webp: {schema: {type: string, contentEncoding: base64}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /api/v1/feedback:
+    post:
+      tags: [feedback]
+      operationId: createFeedback
+      summary: Rate a recommended outfit (FR-10)
+      description: >-
+        Only feedback on a worn outfit moves the comfort offset (A8): `rating` needs `worn = true`.
+        `liked` can be given without wearing. A rating changes the offset by 0.5 C (too_cold lowers
+        it, too_warm raises it), clamped to plus or minus 6 C. The weather summary is copied from the
+        recommendation and kept with the event.
+      security:
+        - SessionCookie: []
+          CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FeedbackCreate"}
+            examples:
+              worn_too_cold:
+                value:
+                  recommendation_id: 0a3f9c1e-55aa-4b6b-9d5d-2a4e7a0c9e11
+                  outfit_id: 6f1d2c34-7a90-4c1b-8e2b-1d3f5a7b9c02
+                  worn: true
+                  rating: too_cold
+                  liked: true
+              liked_not_worn:
+                value:
+                  recommendation_id: 0a3f9c1e-55aa-4b6b-9d5d-2a4e7a0c9e11
+                  outfit_id: 6f1d2c34-7a90-4c1b-8e2b-1d3f5a7b9c02
+                  worn: false
+                  rating: null
+                  liked: false
+      responses:
+        "201":
+          description: The stored feedback with the offset before and after
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Feedback"}
+              example:
+                feedback_id: b2a4c6e8-1f3d-4a5b-9c7e-0d2f4a6b8c10
+                recommendation_id: 0a3f9c1e-55aa-4b6b-9d5d-2a4e7a0c9e11
+                outfit_id: 6f1d2c34-7a90-4c1b-8e2b-1d3f5a7b9c02
+                worn: true
+                rating: too_cold
+                liked: true
+                weather:
+                  apparent_min_c: 9.0
+                  apparent_max_c: 14.0
+                  feels_min_c: 8.0
+                  feels_max_c: 13.0
+                  comfort_offset_c: -1.0
+                  precip_prob_max: 20
+                  wind_max_kmh: 12
+                  uv_max: 2
+                  band_min: B4
+                  band_max: B4
+                  fetched_at: "2027-03-01T07:00:00Z"
+                  source: live
+                offset_before_c: -1.0
+                offset_after_c: -1.5
+                created_at: "2027-03-01T20:00:00Z"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+
+  /api/v1/style-seed:
+    get:
+      tags: [style]
+      operationId: getStyleSeed
+      summary: The seed gallery and the current selection (FR-11)
+      description: Flat-lay garment cards, no people. Card images are streamed like photos, never public URLs.
+      responses:
+        "200":
+          description: All cards plus the user's selection
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StyleSeed"}
+              example:
+                cards:
+                  - card_id: 3c9e5b7a-2d4f-4a6b-8c1e-9f0a2b4d6e81
+                    image_key: style-seed/flatlay-001.webp
+                    items:
+                      - {category: top, subcategory: shirt, colors: [white], pattern: solid, formality: 4}
+                      - {category: bottom, subcategory: chinos, colors: [beige], pattern: solid, formality: 3}
+                selected_card_ids: []
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    post:
+      tags: [style]
+      operationId: selectStyleSeed
+      summary: Choose 5 to 10 cards and set the initial style weights
+      security:
+        - SessionCookie: []
+          CsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [seed_card_ids]
+              properties:
+                seed_card_ids:
+                  type: array
+                  minItems: 5
+                  maxItems: 10
+                  uniqueItems: true
+                  items: {type: string, format: uuid}
+            example:
+              seed_card_ids:
+                - 3c9e5b7a-2d4f-4a6b-8c1e-9f0a2b4d6e81
+                - 4d0f6c8b-3e5a-4b7c-9d2f-0a1b3c5d7e92
+                - 5e1a7d9c-4f6b-4c8d-8e3a-1b2c4d6e8fa3
+                - 6f2b8ead-5a7c-4d9e-9f4b-2c3d5e7f9ab4
+                - 7a3c9fbe-6b8d-4eaf-8a5c-3d4e6f8a0bc5
+      responses:
+        "200":
+          description: The resulting style profile
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StyleProfile"}
+              example:
+                weights: {"category:top": 0.2, "color:navy": 0.4, "pattern:solid": 0.3}
+                seed_card_ids:
+                  - 3c9e5b7a-2d4f-4a6b-8c1e-9f0a2b4d6e81
+                  - 4d0f6c8b-3e5a-4b7c-9d2f-0a1b3c5d7e92
+                  - 5e1a7d9c-4f6b-4c8d-8e3a-1b2c4d6e8fa3
+                  - 6f2b8ead-5a7c-4d9e-9f4b-2c3d5e7f9ab4
+                  - 7a3c9fbe-6b8d-4eaf-8a5c-3d4e6f8a0bc5
+                updated_at: "2027-03-01T10:30:00Z"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+
+  /api/v1/gaps:
+    get:
+      tags: [gaps]
+      operationId: listGaps
+      summary: Wardrobe gaps for the next seven forecast days (FR-12)
+      description: >-
+        Computed on request, not stored. Every day and occasion is checked across all four time
+        windows. Gaps are grouped by slot and reason, most frequent first, with the rule IDs that
+        emptied the slot. `beyond_this_week` checks all six bands with and without rain.
+      responses:
+        "200":
+          description: This week's gaps and the beyond-this-week section
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [gaps, forecast_source]
+                properties:
+                  gaps:
+                    type: array
+                    items: {$ref: "#/components/schemas/Gap"}
+                  forecast_source: {$ref: "#/components/schemas/WeatherSource"}
+              example:
+                forecast_source: live
+                gaps:
+                  - slot: outer
+                    reason: "No waterproof outer layer: rain above 40% on Thu and Fri, office and casual"
+                    rule_ids: [ELIG-02]
+                    days: ["2027-03-04", "2027-03-05"]
+                    occasions: [office, casual]
+                    horizon: this_week
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "503": {$ref: "#/components/responses/ServiceUnavailable"}
+
+  /api/v1/metrics:
+    get:
+      tags: [metrics]
+      operationId: getMetrics
+      summary: The user's own metrics (spec section 18)
+      description: >-
+        Computed from stored rows, never from in-memory counters. Rates are null until there is data
+        to compute them from.
+      responses:
+        "200":
+          description: The user's metrics
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UserMetrics"}
+              example:
+                items: {total: 34, by_tag_source: {manual: 34, model: 0}}
+                just_right: {count: 18, rated: 24, rate: 0.75, wilson_low: 0.55, wilson_high: 0.88}
+                liked_rate: {liked: 14, rated: 20, rate: 0.7}
+                weekly_active: {current_streak_weeks: 3, weeks_with_requests: 5}
+                tag_correction_rate: null
+                comfort_offset:
+                  current_c: -1.5
+                  history:
+                    - {changed_at: "2027-02-01T09:00:00Z", from_c: 0.0, to_c: -1.0, cause: setup}
+                    - {changed_at: "2027-03-01T20:00:00Z", from_c: -1.0, to_c: -1.5, cause: feedback}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: fitcheck_session
+      description: HttpOnly, Secure, SameSite=Lax session cookie set by login (DR-01).
+    CsrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Required on every request that changes data (DR-01).
+
+  parameters:
+    ItemId:
+      name: item_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+
+  responses:
+    Error:
+      description: Typed error
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: payload_too_large, message: "The photo is larger than 10 MB."}}
+    Unauthorized:
+      description: No valid session
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: unauthorized, message: "Sign in to continue."}}
+    NotFound:
+      description: No such row for this user (also used when the row belongs to someone else)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: not_found, message: "Not found."}}
+    ValidationFailed:
+      description: The body broke a field or cross-field rule
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: validation_failed
+              message: "The item is not valid."
+              details: [{field: subcategory, problem: "t_shirt does not belong to bottom"}]
+    ServiceUnavailable:
+      description: Database or a provider is unavailable
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: service_unavailable, message: "Try again shortly."}}
+
+  examples:
+    ItemTShirt:
+      value:
+        item_id: 9b1d3f5a-7c2e-4a4b-8d6f-0e1a3c5b7d21
+        name: Grey tee
+        category: top
+        subcategory: t_shirt
+        sleeve: short
+        length: null
+        colors: [grey]
+        pattern: solid
+        warmth: 1
+        formality: 1
+        waterproof: false
+        last_worn_on: null
+        photo_key: null
+        tag_source: manual
+        field_sources: null
+        created_at: "2026-12-20T09:05:00Z"
+        updated_at: "2026-12-20T09:05:00Z"
+    ItemFromPhoto:
+      value:
+        item_id: c4e6a8b0-2d4f-4b6c-9e8a-1f3b5d7c9e32
+        name: Blue stripe shirt
+        category: top
+        subcategory: shirt
+        sleeve: long
+        length: null
+        colors: [blue]
+        pattern: stripe
+        warmth: 2
+        formality: 3
+        waterproof: false
+        last_worn_on: null
+        photo_key: items/c4e6a8b0-2d4f-4b6c-9e8a-1f3b5d7c9e32.jpg
+        tag_source: model
+        field_sources:
+          category: confirmed
+          subcategory: confirmed
+          sleeve: confirmed
+          length: confirmed
+          colors: confirmed
+          pattern: confirmed
+          warmth: corrected
+          formality: confirmed
+          waterproof: corrected
+        created_at: "2027-03-01T10:10:00Z"
+        updated_at: "2027-03-01T10:10:00Z"
+
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: {type: string, description: "Stable machine code the frontend maps to a screen state"}
+            message: {type: string, description: "Plain text, never item names, photos or comfort answers"}
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [field, problem]
+                properties:
+                  field: {type: string}
+                  problem: {type: string}
+
+    # ---- enums (docs/data-contract.md; mirrored from services/api/models/enums.py) ----
+    Category:
+      type: string
+      enum: [top, bottom, one_piece, outer, footwear]
+    Subcategory:
+      type: string
+      enum:
+        [t_shirt, tank, polo, shirt, knit_top, sweater, sweatshirt, hoodie, other_top,
+         jeans, trousers, chinos, joggers, leggings, shorts, skirt, other_bottom,
+         dress, jumpsuit, overalls, other_one_piece,
+         jacket, coat, raincoat, blazer, cardigan, vest, other_outer,
+         sneakers, boots, dress_shoes, loafers, sandals, heeled_shoes, other_footwear]
+    Sleeve: {type: string, enum: [sleeveless, short, long]}
+    Length: {type: string, enum: [short, knee, long]}
+    Color:
+      type: string
+      enum: [black, white, grey, navy, blue, green, red, pink, purple, yellow, orange, brown, beige, multi]
+    Pattern: {type: string, enum: [solid, stripe, check, floral, print, other]}
+    TagSource: {type: string, enum: [manual, model]}
+    FieldSource: {type: string, enum: [confirmed, corrected]}
+    Occasion: {type: string, enum: [office, casual, date, outdoor_event]}
+    Rating: {type: string, enum: [too_cold, just_right, too_warm]}
+    OffsetCause: {type: string, enum: [setup, feedback, manual_reset]}
+    RainWindTolerance: {type: string, enum: [low, medium, high]}
+    WeatherSource: {type: string, enum: [live, last_success]}
+    Band: {type: string, enum: [B1, B2, B3, B4, B5, B6]}
+    GapHorizon: {type: string, enum: [this_week, beyond_this_week]}
+    Warmth: {type: integer, minimum: 1, maximum: 5}
+    Formality: {type: integer, minimum: 1, maximum: 5}
+    Colors:
+      type: array
+      minItems: 1
+      maxItems: 3
+      uniqueItems: true
+      items: {$ref: "#/components/schemas/Color"}
+    ComfortOffset:
+      type: number
+      minimum: -6
+      maximum: 6
+      multipleOf: 0.5
+
+    # ---- profile ----
+    ComfortAnswers:
+      type: object
+      additionalProperties: false
+      required: [shorts_from_c, jacket_from_c, rain_wind_tolerance]
+      properties:
+        shorts_from_c: {type: number}
+        jacket_from_c: {type: number}
+        rain_wind_tolerance: {$ref: "#/components/schemas/RainWindTolerance"}
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [display_name, default_city_id, comfort_answers, comfort_offset_c, created_at]
+      properties:
+        display_name: {type: string, minLength: 1}
+        default_city_id: {type: [integer, "null"], description: GeoNames ID}
+        comfort_answers:
+          oneOf:
+            - $ref: "#/components/schemas/ComfortAnswers"
+            - type: "null"
+        comfort_offset_c: {$ref: "#/components/schemas/ComfortOffset"}
+        created_at: {type: string, format: date-time}
+    ProfileUpdate:
+      type: object
+      additionalProperties: false
+      required: [display_name, default_city_id, comfort_answers]
+      properties:
+        display_name: {type: string, minLength: 1}
+        default_city_id: {type: [integer, "null"]}
+        comfort_answers:
+          oneOf:
+            - $ref: "#/components/schemas/ComfortAnswers"
+            - type: "null"
+
+    # ---- items ----
+    ItemCreate:
+      type: object
+      additionalProperties: false
+      description: >-
+        Sleeve is required for top and one_piece and null otherwise; length is required for bottom
+        and one_piece and null otherwise; subcategory must belong to the category.
+      required: [name, category, subcategory, sleeve, length, colors, pattern, warmth, formality, waterproof]
+      properties:
+        name: {type: [string, "null"], maxLength: 60, description: "Optional label. Passed to the model only inside a delimited data block"}
+        category: {$ref: "#/components/schemas/Category"}
+        subcategory: {$ref: "#/components/schemas/Subcategory"}
+        sleeve:
+          oneOf:
+            - $ref: "#/components/schemas/Sleeve"
+            - type: "null"
+        length:
+          oneOf:
+            - $ref: "#/components/schemas/Length"
+            - type: "null"
+        colors: {$ref: "#/components/schemas/Colors"}
+        pattern: {$ref: "#/components/schemas/Pattern"}
+        warmth: {$ref: "#/components/schemas/Warmth"}
+        formality: {$ref: "#/components/schemas/Formality"}
+        waterproof: {type: boolean}
+    ItemPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {type: [string, "null"], maxLength: 60}
+        category: {$ref: "#/components/schemas/Category"}
+        subcategory: {$ref: "#/components/schemas/Subcategory"}
+        sleeve:
+          oneOf:
+            - $ref: "#/components/schemas/Sleeve"
+            - type: "null"
+        length:
+          oneOf:
+            - $ref: "#/components/schemas/Length"
+            - type: "null"
+        colors: {$ref: "#/components/schemas/Colors"}
+        pattern: {$ref: "#/components/schemas/Pattern"}
+        warmth: {$ref: "#/components/schemas/Warmth"}
+        formality: {$ref: "#/components/schemas/Formality"}
+        waterproof: {type: boolean}
+    Item:
+      type: object
+      additionalProperties: false
+      description: >-
+        Sleeve is required for top and one_piece and null otherwise; length is required for bottom
+        and one_piece and null otherwise; subcategory must belong to the category.
+      required: [item_id, name, category, subcategory, sleeve, length, colors, pattern, warmth, formality, waterproof, last_worn_on, photo_key, tag_source, field_sources, created_at, updated_at]
+      properties:
+        item_id: {type: string, format: uuid}
+        name: {type: [string, "null"], maxLength: 60}
+        category: {$ref: "#/components/schemas/Category"}
+        subcategory: {$ref: "#/components/schemas/Subcategory"}
+        sleeve:
+          oneOf:
+            - $ref: "#/components/schemas/Sleeve"
+            - type: "null"
+        length:
+          oneOf:
+            - $ref: "#/components/schemas/Length"
+            - type: "null"
+        colors: {$ref: "#/components/schemas/Colors"}
+        pattern: {$ref: "#/components/schemas/Pattern"}
+        warmth: {$ref: "#/components/schemas/Warmth"}
+        formality: {$ref: "#/components/schemas/Formality"}
+        waterproof: {type: boolean}
+        last_worn_on: {type: [string, "null"], format: date, description: Local calendar date}
+        photo_key: {type: [string, "null"], description: "Object key in the private bucket. Never a URL"}
+        tag_source: {$ref: "#/components/schemas/TagSource"}
+        field_sources:
+          oneOf:
+            - type: object
+              additionalProperties: {$ref: "#/components/schemas/FieldSource"}
+            - type: "null"
+          description: Null for manual items; per field for items made from a photo
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    TagSuggestions:
+      type: object
+      additionalProperties: false
+      description: Every value is nullable; anything that failed the item enums was dropped and left null.
+      required: [category, subcategory, sleeve, length, colors, pattern, warmth, formality, waterproof]
+      properties:
+        category: {oneOf: [{$ref: "#/components/schemas/Category"}, {type: "null"}]}
+        subcategory: {oneOf: [{$ref: "#/components/schemas/Subcategory"}, {type: "null"}]}
+        sleeve: {oneOf: [{$ref: "#/components/schemas/Sleeve"}, {type: "null"}]}
+        length: {oneOf: [{$ref: "#/components/schemas/Length"}, {type: "null"}]}
+        colors: {oneOf: [{$ref: "#/components/schemas/Colors"}, {type: "null"}]}
+        pattern: {oneOf: [{$ref: "#/components/schemas/Pattern"}, {type: "null"}]}
+        warmth: {oneOf: [{$ref: "#/components/schemas/Warmth"}, {type: "null"}]}
+        formality: {oneOf: [{$ref: "#/components/schemas/Formality"}, {type: "null"}]}
+        waterproof: {type: [boolean, "null"]}
+    TagDraft:
+      type: object
+      additionalProperties: false
+      required: [draft_id, photo_key, suggestions, model, prompt_version, created_at, expires_at]
+      properties:
+        draft_id: {type: string, format: uuid}
+        photo_key: {type: string, minLength: 1, description: Object key, never a URL}
+        suggestions: {$ref: "#/components/schemas/TagSuggestions"}
+        model: {type: string, minLength: 1}
+        prompt_version: {type: string, pattern: '^\d+\.\d+\.\d+$'}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time, description: 24 hours after creation}
+    DraftConfirm:
+      type: object
+      additionalProperties: false
+      description: >-
+        Sleeve is required for top and one_piece and null otherwise; length is required for bottom
+        and one_piece and null otherwise; subcategory must belong to the category.
+      required: [name, category, subcategory, sleeve, length, colors, pattern, warmth, formality, waterproof, field_sources]
+      properties:
+        name: {type: [string, "null"], maxLength: 60}
+        category: {$ref: "#/components/schemas/Category"}
+        subcategory: {$ref: "#/components/schemas/Subcategory"}
+        sleeve:
+          oneOf:
+            - $ref: "#/components/schemas/Sleeve"
+            - type: "null"
+        length:
+          oneOf:
+            - $ref: "#/components/schemas/Length"
+            - type: "null"
+        colors: {$ref: "#/components/schemas/Colors"}
+        pattern: {$ref: "#/components/schemas/Pattern"}
+        warmth: {$ref: "#/components/schemas/Warmth"}
+        formality: {$ref: "#/components/schemas/Formality"}
+        waterproof: {type: boolean}
+        field_sources:
+          type: object
+          description: One entry per item field, each `confirmed` or `corrected`
+          additionalProperties: false
+          required: [category, subcategory, sleeve, length, colors, pattern, warmth, formality, waterproof]
+          properties:
+            category: {$ref: "#/components/schemas/FieldSource"}
+            subcategory: {$ref: "#/components/schemas/FieldSource"}
+            sleeve: {$ref: "#/components/schemas/FieldSource"}
+            length: {$ref: "#/components/schemas/FieldSource"}
+            colors: {$ref: "#/components/schemas/FieldSource"}
+            pattern: {$ref: "#/components/schemas/FieldSource"}
+            warmth: {$ref: "#/components/schemas/FieldSource"}
+            formality: {$ref: "#/components/schemas/FieldSource"}
+            waterproof: {$ref: "#/components/schemas/FieldSource"}
+
+    # ---- feedback ----
+    FeedbackCreate:
+      type: object
+      additionalProperties: false
+      required: [recommendation_id, outfit_id, worn, rating, liked]
+      properties:
+        recommendation_id: {type: string, format: uuid}
+        outfit_id: {type: string, format: uuid}
+        worn: {type: boolean}
+        rating:
+          oneOf:
+            - $ref: "#/components/schemas/Rating"
+            - type: "null"
+          description: Needs worn = true
+        liked: {type: [boolean, "null"]}
+    WeatherSummary:
+      type: object
+      additionalProperties: false
+      required: [apparent_min_c, apparent_max_c, feels_min_c, feels_max_c, comfort_offset_c, precip_prob_max, wind_max_kmh, uv_max, band_min, band_max, fetched_at, source]
+      properties:
+        apparent_min_c: {type: number}
+        apparent_max_c: {type: number}
+        feels_min_c: {type: number}
+        feels_max_c: {type: number}
+        comfort_offset_c: {type: number}
+        precip_prob_max: {type: number, minimum: 0, maximum: 100}
+        wind_max_kmh: {type: number, minimum: 0}
+        uv_max: {type: number, minimum: 0}
+        band_min: {$ref: "#/components/schemas/Band"}
+        band_max: {$ref: "#/components/schemas/Band"}
+        fetched_at: {type: string, format: date-time}
+        source: {$ref: "#/components/schemas/WeatherSource"}
+    Feedback:
+      type: object
+      additionalProperties: false
+      required: [feedback_id, recommendation_id, outfit_id, worn, rating, liked, weather, offset_before_c, offset_after_c, created_at]
+      properties:
+        feedback_id: {type: string, format: uuid}
+        recommendation_id: {type: string, format: uuid}
+        outfit_id: {type: string, format: uuid}
+        worn: {type: boolean}
+        rating: {oneOf: [{$ref: "#/components/schemas/Rating"}, {type: "null"}]}
+        liked: {type: [boolean, "null"]}
+        weather: {$ref: "#/components/schemas/WeatherSummary"}
+        offset_before_c: {$ref: "#/components/schemas/ComfortOffset"}
+        offset_after_c: {$ref: "#/components/schemas/ComfortOffset"}
+        created_at: {type: string, format: date-time}
+
+    # ---- style seed ----
+    StyleSeedItem:
+      type: object
+      additionalProperties: false
+      required: [category, subcategory, colors, pattern, formality]
+      properties:
+        category: {$ref: "#/components/schemas/Category"}
+        subcategory: {$ref: "#/components/schemas/Subcategory"}
+        colors: {$ref: "#/components/schemas/Colors"}
+        pattern: {$ref: "#/components/schemas/Pattern"}
+        formality: {$ref: "#/components/schemas/Formality"}
+    StyleSeedCard:
+      type: object
+      additionalProperties: false
+      description: A flat-lay garment card. No people.
+      required: [card_id, image_key, items]
+      properties:
+        card_id: {type: string, format: uuid}
+        image_key: {type: string, minLength: 1, description: Object key, never a URL}
+        items:
+          type: array
+          minItems: 1
+          items: {$ref: "#/components/schemas/StyleSeedItem"}
+    StyleSeed:
+      type: object
+      additionalProperties: false
+      required: [cards, selected_card_ids]
+      properties:
+        cards:
+          type: array
+          items: {$ref: "#/components/schemas/StyleSeedCard"}
+        selected_card_ids:
+          type: array
+          maxItems: 10
+          items: {type: string, format: uuid}
+    StyleProfile:
+      type: object
+      additionalProperties: false
+      required: [weights, seed_card_ids, updated_at]
+      properties:
+        weights:
+          type: object
+          description: '"<attribute>:<value>" to a weight in [-1, 1]'
+          propertyNames: {pattern: '^[a-z_]+:[a-z0-9_]+$'}
+          additionalProperties: {type: number, minimum: -1, maximum: 1}
+        seed_card_ids:
+          type: array
+          minItems: 5
+          maxItems: 10
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        updated_at: {type: string, format: date-time}
+
+    # ---- gaps ----
+    Gap:
+      type: object
+      additionalProperties: false
+      required: [slot, reason, rule_ids, days, occasions, horizon]
+      properties:
+        slot: {$ref: "#/components/schemas/Category"}
+        reason: {type: string, minLength: 1}
+        rule_ids:
+          type: array
+          description: May be empty when there are no items at all
+          uniqueItems: true
+          items: {type: string, pattern: '^ELIG-\d{2}$'}
+        days:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, format: date}
+        occasions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {$ref: "#/components/schemas/Occasion"}
+        horizon: {$ref: "#/components/schemas/GapHorizon"}
+
+    # ---- metrics ----
+    UserMetrics:
+      type: object
+      additionalProperties: false
+      required: [items, just_right, liked_rate, weekly_active, tag_correction_rate, comfort_offset]
+      properties:
+        items:
+          type: object
+          additionalProperties: false
+          required: [total, by_tag_source]
+          properties:
+            total: {type: integer, minimum: 0}
+            by_tag_source:
+              type: object
+              additionalProperties: false
+              required: [manual, model]
+              properties:
+                manual: {type: integer, minimum: 0}
+                model: {type: integer, minimum: 0}
+        just_right:
+          type: object
+          additionalProperties: false
+          description: just_right divided by comfort ratings, with a Wilson interval. Rate and bounds are null with no ratings.
+          required: [count, rated, rate, wilson_low, wilson_high]
+          properties:
+            count: {type: integer, minimum: 0}
+            rated: {type: integer, minimum: 0}
+            rate: {type: [number, "null"], minimum: 0, maximum: 1}
+            wilson_low: {type: [number, "null"], minimum: 0, maximum: 1}
+            wilson_high: {type: [number, "null"], minimum: 0, maximum: 1}
+        liked_rate:
+          type: object
+          additionalProperties: false
+          required: [liked, rated, rate]
+          properties:
+            liked: {type: integer, minimum: 0}
+            rated: {type: integer, minimum: 0}
+            rate: {type: [number, "null"], minimum: 0, maximum: 1}
+        weekly_active:
+          type: object
+          additionalProperties: false
+          required: [current_streak_weeks, weeks_with_requests]
+          properties:
+            current_streak_weeks: {type: integer, minimum: 0}
+            weeks_with_requests: {type: integer, minimum: 0}
+        tag_correction_rate:
+          description: Corrected fields divided by model-suggested fields. Null until Phase 3 has photo items.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [corrected, suggested, rate, by_field]
+              properties:
+                corrected: {type: integer, minimum: 0}
+                suggested: {type: integer, minimum: 0}
+                rate: {type: [number, "null"], minimum: 0, maximum: 1}
+                by_field:
+                  type: object
+                  additionalProperties: {type: number, minimum: 0, maximum: 1}
+        comfort_offset:
+          type: object
+          additionalProperties: false
+          required: [current_c, history]
+          properties:
+            current_c: {$ref: "#/components/schemas/ComfortOffset"}
+            history:
+              type: array
+              description: Append-only, oldest first
+              items:
+                type: object
+                additionalProperties: false
+                required: [changed_at, from_c, to_c, cause]
+                properties:
+                  changed_at: {type: string, format: date-time}
+                  from_c: {$ref: "#/components/schemas/ComfortOffset"}
+                  to_c: {$ref: "#/components/schemas/ComfortOffset"}
+                  cause: {$ref: "#/components/schemas/OffsetCause"}
