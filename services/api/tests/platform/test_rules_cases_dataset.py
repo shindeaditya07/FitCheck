@@ -97,13 +97,27 @@ def test_case_is_well_formed(case: dict[str, Any]) -> None:
     assert set(item) == ITEM_KEYS and set(weather) == WEATHER_KEYS
     assert item["category"] in CATEGORIES
     assert item["subcategory"] in SUBCATEGORIES[item["category"]]
-    assert 1 <= item["warmth"] <= 5 and 1 <= item["formality"] <= 5
-    assert isinstance(item["waterproof"], bool)
-    # data-contract.md: sleeve for top and one_piece, length for bottom and one_piece, else null
-    needs_sleeve = item["category"] in {"top", "one_piece"}
-    needs_length = item["category"] in {"bottom", "one_piece"}
-    assert (item["sleeve"] is not None) == needs_sleeve
-    assert (item["length"] is not None) == needs_length
+    if "ELIG-08" in case["expected_rules"]:
+        # ELIG-08 cases are items with a missing attribute a rule needs (OQ-29): at least one
+        # attribute the category needs is null; whatever is present still passes its enum.
+        needed = {
+            "top": ("sleeve", "warmth", "formality"),
+            "one_piece": ("sleeve", "warmth", "formality"),
+            "bottom": ("length", "warmth", "formality"),
+            "outer": ("waterproof", "warmth", "formality"),
+            "footwear": ("formality",),
+        }[item["category"]]
+        assert any(item[f] is None for f in needed)
+        for field in ("warmth", "formality"):
+            assert item[field] is None or 1 <= item[field] <= 5
+    else:
+        assert 1 <= item["warmth"] <= 5 and 1 <= item["formality"] <= 5
+        assert isinstance(item["waterproof"], bool)
+        # data-contract.md: sleeve for top and one_piece, length for bottom and one_piece, else null
+        needs_sleeve = item["category"] in {"top", "one_piece"}
+        needs_length = item["category"] in {"bottom", "one_piece"}
+        assert (item["sleeve"] is not None) == needs_sleeve
+        assert (item["length"] is not None) == needs_length
     assert weather["apparent_min_c"] <= weather["apparent_max_c"]
     precip = weather["precip_prob_max"]
     assert precip is None or 0 <= precip <= 100
@@ -116,7 +130,7 @@ def test_case_is_well_formed(case: dict[str, Any]) -> None:
     assert case["labelled_by"] and case["labelled_on"] and case["notes"]
 
 
-@pytest.mark.parametrize("rule", ["ELIG-01", "ELIG-02", "ELIG-03"])
+@pytest.mark.parametrize("rule", [f"ELIG-0{n}" for n in range(1, 9)])
 def test_each_authored_rule_has_at_least_five_cases_in_each_direction(rule: str) -> None:
     fired = sum(1 for c in CASES if rule in c["expected_rules"])
     # Every case for a rule's category that does not list the rule is an "eligible" example.
