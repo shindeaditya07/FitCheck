@@ -1,14 +1,17 @@
-# Frontend targets. Owner: Aditya. apps/web/ does not exist yet; feature/p1-web-foundation adds it.
+# Frontend targets. Owner: Aditya. Type generation waits for openapi/openapi.yaml to be on develop.
 
-.PHONY: lint-frontend test-frontend generate-types check-types
+.PHONY: lint-frontend test-frontend build-frontend generate-types check-types
 
-lint-frontend: ## eslint + prettier (skipped until apps/web exists)
+lint-frontend: ## eslint + prettier 
 	@if [ -d apps/web ]; then cd apps/web && npm run lint; \
 	else echo "SKIPPED lint-frontend: apps/web does not exist yet (feature/p1-web-foundation)"; fi
 
-test-frontend: ## vitest (skipped until apps/web exists)
+test-frontend: ## vitest 
 	@if [ -d apps/web ]; then cd apps/web && npm test; \
 	else echo "SKIPPED test-frontend: apps/web does not exist yet (feature/p1-web-foundation)"; fi
+
+build-frontend: ## typecheck and production build
+	cd apps/web && npm run build
 
 generate-types: ## Regenerate API types from OpenAPI (not implemented yet)
 	@echo "SKIPPED generate-types: no OpenAPI file or apps/web yet"
